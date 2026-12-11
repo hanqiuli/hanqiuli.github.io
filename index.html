@@ -1,29 +1,39 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-view="home">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hanqiu Li Cai</title>
   <meta name="description" content="Personal website of Hanqiu Li Cai">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500&family=Cormorant+Garamond:wght@500&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <script>document.documentElement.dataset.view = location.hash === '#projects' ? 'projects' : 'home';</script>
+  <script defer src="art/city.js"></script>
+  <script defer src="art/head.js"></script>
+  <script defer src="js/dots.js"></script>
 </head>
-<body class="centered">
+<body>
+<canvas id="cosmos" aria-hidden="true"></canvas>
+<img class="art art-head" data-art="head" data-view="home" data-spin="0.42,0.317,0.17,0.65,42,0.012" alt="">
+<img class="art art-city" data-art="city" data-view="home projects" data-flip="projects" alt="">
+<img class="art art-hand" data-art="hand" data-src="art/hand.js" data-view="projects" data-spin="0.663,0.357,0.125,1,0,0.02,0.3,0.45,0.14" alt="">
 
-<div class="page">
-<div class="hero">
-  <div class="avatar-wrap">
-    <img class="avatar" src="7e15e809a15540feb03a42cc08ca48bd.jpeg" alt="Hanqiu Li Cai">
-  </div>
+<main>
+<section class="view view-home" data-title="Hanqiu Li Cai">
   <div class="content">
     <h1>Hanqiu Li Cai</h1>
     <p class="bio">
-      I'm a 2nd-year MSc student in Robotics, Systems and Control at <a href="https://ethz.ch">ETH Zürich</a>.
-      Previously, I worked as a 3D Vision Engineer at Fiducial, developing software for drone autonomy.
-      My research and engineering interests span Computer Vision, Robotics, and GenAI for content creation.
+      I'm a final-year MSc student in Robotics, Systems and Control at ETH Zürich,
+      currently a Visiting Student Researcher at the <a href="https://stanfordasl.github.io/">Autonomous Systems Lab</a> at Stanford.
+      Previously, I was a research intern at <a href="https://speridlabs.com/">Speridlabs</a>, and before that a 3D Vision &amp; ML Engineer
+      at <a href="https://fdcl.nl">Fiducial</a>, developing software for drone autonomy.
+      My main interest is world models, specifically scalable methods for general-purpose models of generation and reconstruction.
+      I also work on RL for humanoid loco-manipulation.
     </p>
     <nav class="nav">
-      <a href="projects.html">projects</a>
-      <a href="thoughts.html">thoughts</a>
+      <a href="#projects">projects</a>
     </nav>
     <div class="social">
       <a href="https://github.com/hanqiuli" class="social-link" aria-label="GitHub">
@@ -38,10 +48,51 @@
       <a href="cv/Hanqiu_Li_Cai.pdf" class="social-link" aria-label="CV">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       </a>
+      <a href="#" class="social-link" aria-label="Email" title="hanqiulicai [at] gmail [dot] com"
+         onclick="this.href='mailto:'+['hanqiulicai','gmail.com'].join('@')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>
+      </a>
     </div>
   </div>
-</div>
-</div>
+</section>
+
+<section class="view view-projects" data-title="Projects - Hanqiu Li Cai">
+  <div class="content">
+    <h1>Projects</h1>
+
+    <div class="project">
+      <h3>Iris-3B</h3>
+      <p>A 3B-parameter text-to-image model that generates directly in pixel space, with no VAE. Built at <a href="https://speridlabs.com/">Speridlabs</a>, where I owned the model end-to-end: ablations, pre-training and post-training.</p>
+      <div class="links small">
+        <a href="https://speridlabs.com/research/iris">project page</a>
+        <a href="https://arxiv.org/abs/2610.09450">paper</a>
+        <a href="https://github.com/speridlabs/iris-3b">github</a>
+        <a href="https://huggingface.co/speridlabs/iris-3b">huggingface</a>
+      </div>
+    </div>
+
+    <div class="project">
+      <h3>OpenCubeDiff</h3>
+      <p>Open-source implementation of <a href="https://cubediff.github.io/">CubeDiff</a> for 360° panorama generation using Stable Diffusion as a backbone.</p>
+      <div class="links small">
+        <a href="https://github.com/Juan5713/OpenCubeDiff">github</a>
+        <a href="https://huggingface.co/collections/hlicai/opencubediff">huggingface</a>
+      </div>
+    </div>
+
+    <div class="project">
+      <h3>OpenMaskXR</h3>
+      <p>XR visualization app for <a href="https://openmask3d.github.io/">OpenMask3D</a>, a class-agnostic 3D segmentation pipeline. I worked mainly on the backend, from pre-processing to inference and interfacing with the XR app.</p>
+      <div class="links small">
+        <a href="https://github.com/AlexLike/OpenMaskXR">github</a>
+        <a href="https://www.youtube.com/watch?v=rDraLkbDRW0">demo</a>
+      </div>
+    </div>
+
+    <p class="back"><a href="#">← back</a></p>
+  </div>
+</section>
+</main>
 
 </body>
 </html>
