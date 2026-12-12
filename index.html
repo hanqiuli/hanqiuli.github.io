@@ -7,22 +7,25 @@
   <meta name="description" content="Personal website of Hanqiu Li Cai">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500&family=Cormorant+Garamond:wght@500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500&family=Instrument+Serif&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <script>document.documentElement.dataset.view = location.hash === '#projects' ? 'projects' : 'home';</script>
   <script defer src="art/city.js"></script>
   <script defer src="art/head.js"></script>
+  <script defer src="art/me.js"></script>
   <script defer src="js/dots.js"></script>
 </head>
 <body>
 <canvas id="cosmos" aria-hidden="true"></canvas>
-<img class="art art-head" data-art="head" data-view="home" data-spin="0.42,0.317,0.17,0.65,42,0.012" alt="">
-<img class="art art-city" data-art="city" data-view="home projects" data-flip="projects" alt="">
+<img class="art art-head" data-art="head" data-view="home" data-spin="0.42,0.317,0.17,0.65,42,0.02" alt="">
+<img class="art art-city" data-art="city" data-view="home" data-origin="0.5,0.77" data-late="0.346,0.616,0.05,0.06" data-stars="0.008" alt="">
 <img class="art art-hand" data-art="hand" data-src="art/hand.js" data-view="projects" data-spin="0.663,0.357,0.125,1,0,0.02,0.3,0.45,0.14" alt="">
+<img class="art art-rover" data-art="rover" data-src="art/rover.js" data-view="projects" data-origin="0.515,0.74" data-stars="0.008" alt="">
 
 <main>
 <section class="view view-home" data-title="Hanqiu Li Cai">
   <div class="content">
+    <img class="art art-me" data-art="me" data-view="home" alt="Portrait of Hanqiu Li Cai">
     <h1>Hanqiu Li Cai</h1>
     <p class="bio">
       I'm a final-year MSc student in Robotics, Systems and Control at ETH Zürich,
@@ -60,32 +63,34 @@
   <div class="content">
     <h1>Projects</h1>
 
-    <div class="project">
-      <h3>Iris-3B</h3>
-      <p>A 3B-parameter text-to-image model that generates directly in pixel space, with no VAE. Built at <a href="https://speridlabs.com/">Speridlabs</a>, where I owned the model end-to-end: ablations, pre-training and post-training.</p>
-      <div class="links small">
-        <a href="https://speridlabs.com/research/iris">project page</a>
-        <a href="https://arxiv.org/abs/2610.09450">paper</a>
-        <a href="https://github.com/speridlabs/iris-3b">github</a>
-        <a href="https://huggingface.co/speridlabs/iris-3b">huggingface</a>
+    <div class="projects">
+      <div class="project">
+        <h3>Iris-3B</h3>
+        <p>A 3B-parameter text-to-image model that generates directly in pixel space, with no VAE. Built at <a href="https://speridlabs.com/">Speridlabs</a>, where I owned the model end-to-end: ablations, pre-training and post-training.</p>
+        <div class="links small">
+          <a href="https://speridlabs.com/research/iris">project page</a>
+          <a href="https://arxiv.org/abs/2610.09450">paper</a>
+          <a href="https://github.com/speridlabs/iris-3b">github</a>
+          <a href="https://huggingface.co/speridlabs/iris-3b">huggingface</a>
+        </div>
       </div>
-    </div>
 
-    <div class="project">
-      <h3>OpenCubeDiff</h3>
-      <p>Open-source implementation of <a href="https://cubediff.github.io/">CubeDiff</a> for 360° panorama generation using Stable Diffusion as a backbone.</p>
-      <div class="links small">
-        <a href="https://github.com/Juan5713/OpenCubeDiff">github</a>
-        <a href="https://huggingface.co/collections/hlicai/opencubediff">huggingface</a>
+      <div class="project">
+        <h3>OpenCubeDiff</h3>
+        <p>Open-source implementation of <a href="https://cubediff.github.io/">CubeDiff</a> for 360° panorama generation using Stable Diffusion as a backbone.</p>
+        <div class="links small">
+          <a href="https://github.com/Juan5713/OpenCubeDiff">github</a>
+          <a href="https://huggingface.co/collections/hlicai/opencubediff">huggingface</a>
+        </div>
       </div>
-    </div>
 
-    <div class="project">
-      <h3>OpenMaskXR</h3>
-      <p>XR visualization app for <a href="https://openmask3d.github.io/">OpenMask3D</a>, a class-agnostic 3D segmentation pipeline. I worked mainly on the backend, from pre-processing to inference and interfacing with the XR app.</p>
-      <div class="links small">
-        <a href="https://github.com/AlexLike/OpenMaskXR">github</a>
-        <a href="https://www.youtube.com/watch?v=rDraLkbDRW0">demo</a>
+      <div class="project">
+        <h3>OpenMaskXR</h3>
+        <p>XR visualization app for <a href="https://openmask3d.github.io/">OpenMask3D</a>, a class-agnostic 3D segmentation pipeline. I worked mainly on the backend, from pre-processing to inference and interfacing with the XR app.</p>
+        <div class="links small">
+          <a href="https://github.com/AlexLike/OpenMaskXR">github</a>
+          <a href="https://www.youtube.com/watch?v=rDraLkbDRW0">demo</a>
+        </div>
       </div>
     </div>
 

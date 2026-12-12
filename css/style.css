@@ -12,7 +12,7 @@
   --rose: #db99ad;
   --sage: #9eccb3;
   --sans: "Helvetica Neue", Helvetica, Arimo, Arial, sans-serif;
-  --serif: "Cormorant Garamond", Garamond, Georgia, serif;
+  --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
@@ -83,6 +83,18 @@ html[data-view="projects"] .art[data-flip="projects"] { transform: scaleX(-1); }
 .art-head { right: 0; top: 4vh; height: min(74vh, 60vw); }
 .art-hand { left: 0; top: 0; height: min(82vh, 66vw); }
 .art-city { left: 0; bottom: -4.5vw; width: 100vw; }
+.art-rover { left: 8vw; bottom: -2.5vw; width: 84vw; }
+
+/* The portrait sits in the text and is drawn by the same canvas. */
+.art-me {
+  position: static;
+  display: block;
+  width: 10rem;
+  height: 10rem;
+  margin: 0 0 0.6rem -1.4rem;
+  border-radius: 50%;
+}
+.view .content > .art-me { animation: none; }
 
 /* ── Views: home has its text on the left, projects mirrors it ── */
 
@@ -97,9 +109,20 @@ html[data-view="projects"] .art[data-flip="projects"] { transform: scaleX(-1); }
 html[data-view="home"] .view-home,
 html[data-view="projects"] .view-projects { display: flex; }
 
-.view-projects { justify-content: flex-end; padding-bottom: max(14vh, 12vw); }
+/* The projects sit in the space between the top of the page and the skyline (--floor), centred
+   in it while they fit; once there are more, the list scrolls inside that space. */
+:root { --ceiling: max(7vh, 3rem); --floor: max(12vh, 9.5vw); }
+
+.view-projects { justify-content: flex-end; padding-top: var(--ceiling); padding-bottom: var(--floor); }
+.view-projects .content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--ceiling) - var(--floor));
+  max-height: calc(100svh - var(--ceiling) - var(--floor));
+}
 
 .content {
+  position: relative;
   width: 100%;
   max-width: 31rem;
 }
@@ -136,13 +159,25 @@ html[data-view="projects"] .view-projects { display: flex; }
 /* ── Type ───────────────────────────────────────── */
 
 h1 {
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: 2.75rem;
-  line-height: 1.1;
-  letter-spacing: -0.012em;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 3.4rem;
+  line-height: 1.05;
+  letter-spacing: -0.005em;
   margin-bottom: 0.9rem;
   text-wrap: balance;
+  width: fit-content;
+}
+
+/* ── Shooting star ──────────────────────────────── */
+
+.meteor {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 h2 {
@@ -239,11 +274,25 @@ li { margin-bottom: 0.25rem; }
 .muted { color: var(--muted); }
 .small { font-size: 0.8rem; }
 
+/* The list scrolls with no frame and no scrollbar; its top and bottom edges fade out. */
+.projects {
+  min-height: 0;
+  margin: -0.75rem -0.5rem 0;
+  padding: 0.75rem 0.5rem 2.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(#0000, #000 0.75rem, #000 calc(100% - 2.5rem), #0000);
+  mask-image: linear-gradient(#0000, #000 0.75rem, #000 calc(100% - 2.5rem), #0000);
+}
+.projects::-webkit-scrollbar { display: none; }
+
 .project { margin-bottom: 2rem; }
+.project:last-child { margin-bottom: 0; }
 .project h3 { margin-bottom: 0.25rem; }
 .project p { margin-bottom: 0.5rem; color: var(--subtle); }
 
-.back { margin-top: 3rem; }
+.back { margin-top: 0.75rem; }
 .back a {
   font-family: var(--mono);
   font-size: 0.8rem;
@@ -251,6 +300,13 @@ li { margin-bottom: 0.25rem; }
   text-decoration: none;
 }
 .back a:hover { color: var(--text); }
+.projects[data-more] + .back::after {
+  content: "more \2193";
+  float: right;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--faint);
+}
 
 blockquote {
   border-left: 2px solid var(--border);
@@ -287,11 +343,16 @@ img {
 
 @media (max-width: 760px) {
   .view { align-items: flex-start; padding: 11vh 1.35rem 2rem; }
-  .view-projects { padding-top: 4.5rem; padding-bottom: 42vh; }
+  .view-projects { padding-top: 11vh; padding-bottom: 42vh; }
+  .view-projects .content { display: block; max-height: none; }
+  .projects { margin: 0; padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .back { margin-top: 3rem; }
   .art-head { top: auto; right: -4vw; bottom: 9vh; height: min(36vh, 100vw); }
   .art-hand { top: auto; left: -4vw; bottom: 9vh; height: min(36vh, 100vw); --gain: 0.32; }
   .art-city { left: -45vw; bottom: -8vw; width: 190vw; }
-  h1 { font-size: 2.3rem; }
+  .art-rover { left: -35vw; bottom: -5vw; width: 170vw; }
+  .art-me { position: absolute; top: -1.1rem; right: -0.3rem; width: 5rem; height: 5rem; margin: 0; }
+  h1 { font-size: 2.6rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
