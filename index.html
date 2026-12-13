@@ -5,14 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hanqiu Li Cai</title>
   <meta name="description" content="Personal website of Hanqiu Li Cai">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#1c1d20">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500&family=Instrument+Serif&display=swap">
   <link rel="stylesheet" href="css/style.css">
-  <script>document.documentElement.dataset.view = location.hash === '#projects' ? 'projects' : 'home';</script>
+  <script>
+    document.documentElement.dataset.view = location.hash === '#projects' ? 'projects' : 'home';
+    try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; }
+    catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    if (document.documentElement.dataset.theme === 'light') {
+      document.querySelector('meta[name="color-scheme"]').content = 'light';
+      document.querySelector('meta[name="theme-color"]').content = '#e9e7e2';
+    }
+  </script>
+  <script defer src="js/theme.js"></script>
   <script defer src="js/sound.js"></script>
   <script defer src="art/city.js"></script>
   <script defer src="art/me.js"></script>
+  <script defer src="art/ink.js"></script>
   <script defer src="js/dots.js"></script>
 </head>
 <body>
@@ -114,6 +126,24 @@
 <button id="sound" type="button" hidden aria-pressed="false" aria-label="Sound">
   <span class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
   <span class="sound-label" aria-hidden="true">sound</span>
+</button>
+
+<button id="theme" type="button" aria-pressed="false" aria-label="Light mode">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+    <mask id="theme-bite" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">
+      <rect x="-2" y="-2" width="28" height="28" fill="#fff"/>
+      <circle class="bite" cx="15.1" cy="9.6" r="6.9" fill="#000"/>
+    </mask>
+    <circle class="ray" style="--k:0" cx="12" cy="12" r="1.15"/>
+    <circle class="ray star" style="--k:1" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:2" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:3" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:4" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:5" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:6" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:7" cx="12" cy="12" r="1.15"/>
+    <g mask="url(#theme-bite)"><circle class="disc" cx="12" cy="12" r="7.5"/></g>
+  </svg>
 </button>
 
 </body>
