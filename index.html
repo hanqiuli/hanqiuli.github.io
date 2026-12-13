@@ -13,8 +13,8 @@
       root.dataset.view = location.hash === '#projects' ? 'projects' : 'home';
       var saved;
       try { saved = localStorage.getItem('theme'); } catch (e) { /* private mode */ }
-      if (saved === 'light' || saved === 'dark') root.dataset.themeChoice = saved;
-      root.dataset.theme = root.dataset.themeChoice || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      var system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      root.dataset.theme = saved === 'light' || saved === 'dark' ? saved : system;
       document.querySelector('meta[name="color-scheme"]').content = root.dataset.theme;
       if (root.dataset.theme === 'light') document.querySelector('meta[name="theme-color"]').content = '#e9e7e2';
     })();
@@ -23,12 +23,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500&family=Instrument+Serif&display=swap">
   <link rel="stylesheet" href="css/style.css">
-  <script defer src="js/theme.js?v=2"></script>
+  <script defer src="js/theme.js?v=3"></script>
   <script defer src="js/sound.js"></script>
   <script defer src="art/city.js"></script>
   <script defer src="art/me.js"></script>
   <script defer src="art/ink.js"></script>
-  <script defer src="js/dots.js"></script>
+  <script defer src="js/dots.js?v=3"></script>
 </head>
 <body>
 <canvas id="cosmos" aria-hidden="true"></canvas>

@@ -849,11 +849,12 @@
     'float dayAt(vec2 xy) {',
     '  return clamp((u_front.w - length(xy - u_front.xy) / u_front.z) / 0.3, 0.0, 1.0);',
     '}',
-    // Night gives way to paper behind a thin warm rim of dawn.
+    // Keep the light/dark boundary one pixel wide so the warm glow never washes out a word.
     'vec3 ground(float d) {',
-    '  vec3 c = mix(NIGHT, PAPER, smoothstep(0.47, 0.51, d));',
+    '  float edge = 0.5 / (0.3 * u_front.z);',
+    '  vec3 c = mix(NIGHT, PAPER, smoothstep(0.49 - edge, 0.49 + edge, d));',
     '  float rim = exp(-pow((d - 0.485) / 0.065, 2.0)) + 0.25 * exp(-pow((d - 0.40) / 0.16, 2.0));',
-    '  return mix(c, vec3(0.95, 0.62, 0.36), 0.32 * min(1.0, rim));',
+    '  return mix(c, vec3(0.95, 0.62, 0.36), 0.24 * min(1.0, rim));',
     '}'
   ].join('\n');
 
