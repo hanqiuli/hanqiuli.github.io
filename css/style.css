@@ -2,7 +2,7 @@
   color-scheme: dark;
   --bg: #1c1d20;
   --text: #e9e7e2;
-  --subtle: rgba(233, 231, 226, 0.74);
+  --subtle: rgba(233, 231, 226, 0.8);
   --muted: rgba(233, 231, 226, 0.5);
   --faint: rgba(233, 231, 226, 0.3);
   --border: rgba(233, 231, 226, 0.12);
@@ -21,14 +21,16 @@
 html { background: var(--bg); }
 
 body {
+  position: relative;
   font-family: var(--sans);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 400;
   line-height: 1.6;
   color: var(--text);
   min-height: 100vh;
   min-height: 100svh;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
 }
 
@@ -49,7 +51,7 @@ body {
   height: 100%;
   z-index: -1;
   opacity: 0;
-  transition: opacity 0.6s ease;
+  transition: opacity 0.18s ease;
   pointer-events: none;
 }
 
@@ -76,25 +78,51 @@ body {
 html[data-view="home"] .art[data-view~="home"],
 html[data-view="projects"] .art[data-view~="projects"] { opacity: var(--gain); }
 
-html[data-view="projects"] .art[data-flip="projects"] { transform: scaleX(-1); }
+.art:not([src]) { visibility: hidden; }
+html.art-live .art[data-view] { opacity: 0; transition: none; }
 
-.art-live .art { visibility: hidden; }
+.scene { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.art-head { right: 0; top: 4vh; height: min(74vh, 60vw, 110vw - 39rem); }
+.art-hand { left: 0; top: 0; height: min(82vh, 66vw, 100vw - 38rem); }
+.horizon { position: absolute; left: 0; bottom: -4.5vw; width: 100%; }
+html:not(.art-live) .horizon { mix-blend-mode: screen; }
+.art-city, .art-me { position: static; display: block; width: 100%; }
+.art-rover { position: absolute; left: 8%; bottom: -2.5vw; width: 84%; }
 
-.art-head { right: 0; top: 4vh; height: min(74vh, 60vw); }
-.art-hand { left: 0; top: 0; height: min(82vh, 66vw); }
-.art-city { left: 0; bottom: -4.5vw; width: 100vw; }
-.art-rover { left: 8vw; bottom: -2.5vw; width: 84vw; }
+button {
+  appearance: none;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
 
-/* The portrait sits in the text and is drawn by the same canvas. */
-.art-me {
-  position: static;
+.moon {
+  position: absolute;
+  left: 34.6%;
+  top: 61.6%;
+  transform: translate(-50%, -50%);
+  width: max(44px, 3%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: auto;
+  z-index: 1;
+}
+html[data-view="projects"] .moon { display: none; }
+.moon:is(:hover, :focus-visible) { background: radial-gradient(#fff1aa70, transparent 70%); }
+
+.portrait {
   display: block;
-  width: 10rem;
-  height: 10rem;
-  margin: 0 0 0.6rem -1.4rem;
+  width: clamp(6.5rem, 16vh, 10rem);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 0 0.7rem -1rem;
   border-radius: 50%;
 }
-.view .content > .art-me { animation: none; }
+.view .content > .portrait { animation: none; }
+.art-me { aspect-ratio: 1; }
 
 /* ── Views: home has its text on the left, projects mirrors it ── */
 
@@ -103,7 +131,7 @@ html[data-view="projects"] .art[data-flip="projects"] { transform: scaleX(-1); }
   min-height: 100vh;
   min-height: 100svh;
   align-items: center;
-  padding: 2rem clamp(1.35rem, 9vw, 10rem) 14vh;
+  padding: 2rem clamp(1.35rem, 9vw, 10rem) max(14vh, 10vw);
 }
 
 html[data-view="home"] .view-home,
@@ -111,7 +139,7 @@ html[data-view="projects"] .view-projects { display: flex; }
 
 /* The projects sit in the space between the top of the page and the skyline (--floor), centred
    in it while they fit; once there are more, the list scrolls inside that space. */
-:root { --ceiling: max(7vh, 3rem); --floor: max(12vh, 9.5vw); }
+:root { --ceiling: clamp(2rem, 5vh, 4rem); --floor: max(12vh, 9.5vw); }
 
 .view-projects { justify-content: flex-end; padding-top: var(--ceiling); padding-bottom: var(--floor); }
 .view-projects .content {
@@ -124,32 +152,34 @@ html[data-view="projects"] .view-projects { display: flex; }
 .content {
   position: relative;
   width: 100%;
-  max-width: 31rem;
+  max-width: 33rem;
 }
 
-/* ── Load-in: the text pulls into focus, and blurs away when the view changes ── */
+/* ── Transitions ─────────────────────────────────── */
 
 @keyframes focus {
-  from { opacity: 0; filter: blur(9px); transform: translateY(5px); }
-  to { opacity: 1; filter: blur(0); transform: none; }
+  from { opacity: 0; transform: translateY(var(--lift, 8px)); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes blur {
-  to { opacity: 0; filter: blur(7px); }
+  to { opacity: 0; transform: translateY(-4px); }
 }
 
-:root { --lead: 0.25s; }
+:root { --lead: 0s; }
 
 .content > * {
-  animation: focus 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: calc(var(--lead) + var(--i, 0) * 0.14s);
+  animation: focus 0.58s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  animation-delay: calc(var(--lead) + var(--i, 0) * 0.1s);
 }
 
 .content > :nth-child(2) { --i: 1; }
 .content > :nth-child(3) { --i: 2; }
 .content > :nth-child(4) { --i: 3; }
-.content > :nth-child(5) { --i: 4; }
-.content > :nth-child(n + 6) { --i: 5; }
+.content > h1 { --i: 0; --lift: 0px; }
+
+/* Enabling motion mid-view should not replay the entrance. */
+.settled:not(.leaving) .content > * { animation: none; }
 
 .leaving .content > * {
   animation: blur 0.24s ease both;
@@ -161,17 +191,17 @@ html[data-view="projects"] .view-projects { display: flex; }
 h1 {
   font-family: var(--display);
   font-weight: 400;
-  font-size: 3.4rem;
+  font-size: clamp(3.4rem, 2rem + 2.2vw, 4.25rem);
   line-height: 1.05;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.012em;
   margin-bottom: 0.9rem;
   text-wrap: balance;
   width: fit-content;
 }
 
-/* ── Shooting star ──────────────────────────────── */
+/* ── Sky and sound ─────────────────────────────── */
 
-.meteor {
+.sky {
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -180,19 +210,33 @@ h1 {
   pointer-events: none;
 }
 
-h2 {
-  font-family: var(--mono);
-  font-size: 0.74rem;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  margin: 2.5rem 0 1rem;
+#sound:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  position: absolute;
+  z-index: 2;
+  top: 1.25rem;
+  left: 1.5rem;
+  padding: 0 0.7rem;
+  min-height: 44px;
+  font: 0.75rem var(--mono);
+  color: var(--subtle);
 }
+.sound-label::after { content: " off"; }
+#sound[aria-pressed="true"] .sound-label::after { content: " on"; }
+.waveform { display: flex; height: 22px; gap: 2px; align-items: center; }
+.waveform i { width: 2px; height: 4px; border-radius: 2px; background: currentColor; }
+.waveform i:nth-child(even) { height: 9px; animation-delay: -0.35s; }
+.waveform i:nth-child(3n) { height: 6px; animation-delay: -0.6s; }
+.waveform i:nth-child(4) { height: 13px; animation-delay: -0.18s; }
+#sound:is(:hover, [aria-pressed="true"]) .waveform { color: var(--gold); }
+#sound[aria-pressed="true"] i { animation-name: hum; animation-duration: 0.84s; animation-iteration-count: infinite; }
+@keyframes hum { 0%, 100% { transform: scaleY(0.55); } 50% { transform: scaleY(1.6); } }
 
-h3 {
-  font-size: 1rem;
-  font-weight: 500;
-  margin: 1.5rem 0 0.35rem;
+h2 {
+  font: 400 1.75rem/1.15 var(--display);
+  margin-bottom: 0.3rem;
 }
 
 p { margin-bottom: 1rem; }
@@ -212,9 +256,9 @@ a:hover {
 }
 
 .bio {
-  line-height: 1.62;
+  line-height: 1.58;
   color: var(--subtle);
-  margin-bottom: 1.6rem;
+  margin-bottom: 1.2rem;
   text-wrap: pretty;
 }
 
@@ -229,26 +273,41 @@ a:hover {
   font-size: 0.8rem;
 }
 
-.nav { margin-bottom: 1.5rem; }
-.links { margin: 0.5rem 0; }
+.nav { align-items: center; column-gap: 2rem; row-gap: 0; }
+.links { gap: 0 1.3rem; }
 
-.nav a,
 .links a { color: var(--subtle); }
 
-.nav a:nth-child(4n + 1), .links a:nth-child(4n + 1), .social-link:nth-child(4n + 1) { --link: var(--gold); }
-.nav a:nth-child(4n + 2), .links a:nth-child(4n + 2), .social-link:nth-child(4n + 2) { --link: var(--blue); }
-.nav a:nth-child(4n + 3), .links a:nth-child(4n + 3), .social-link:nth-child(4n + 3) { --link: var(--rose); }
-.nav a:nth-child(4n + 4), .links a:nth-child(4n + 4), .social-link:nth-child(4n + 4) { --link: var(--sage); }
+.nav > a, .back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  font: 0.875rem var(--mono);
+  text-decoration: none;
+  color: var(--gold);
+}
+.nav > a:hover, .back a:hover { color: var(--text); }
+
+.links a:nth-child(4n + 1), .social-link:nth-child(4n + 1) { --link: var(--gold); }
+.links a:nth-child(4n + 2), .social-link:nth-child(4n + 2) { --link: var(--blue); }
+.links a:nth-child(4n + 3), .social-link:nth-child(4n + 3) { --link: var(--rose); }
+.links a:nth-child(4n + 4), .social-link:nth-child(4n + 4) { --link: var(--sage); }
+.links a:hover { color: var(--link); }
 
 .social {
   display: flex;
-  gap: 1.15rem;
+  margin-inline: -0.75rem;
   align-items: center;
 }
 
 .social-link {
   display: flex;
-  color: var(--muted);
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  align-items: center;
+  color: rgba(233, 231, 226, 0.68);
   text-decoration: none;
   transition: color 0.18s ease, transform 0.18s ease;
 }
@@ -258,7 +317,7 @@ a:hover {
   transform: translateY(-1px);
 }
 
-.social-link svg { width: 18px; height: 18px; }
+.social-link svg { width: 19px; height: 19px; }
 
 /* ── Sub-pages ──────────────────────────────────── */
 
@@ -287,25 +346,18 @@ li { margin-bottom: 0.25rem; }
 }
 .projects::-webkit-scrollbar { display: none; }
 
-.project { margin-bottom: 2rem; }
+.project { margin-bottom: 1.65rem; }
 .project:last-child { margin-bottom: 0; }
-.project h3 { margin-bottom: 0.25rem; }
-.project p { margin-bottom: 0.5rem; color: var(--subtle); }
+.project p { margin-bottom: 0.4rem; color: var(--subtle); line-height: 1.5; text-wrap: pretty; }
 
-.back { margin-top: 0.75rem; }
-.back a {
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  color: var(--muted);
-  text-decoration: none;
-}
-.back a:hover { color: var(--text); }
+.back { margin: -0.5rem 0 0; }
 .projects[data-more] + .back::after {
   content: "more \2193";
   float: right;
   font-family: var(--mono);
   font-size: 0.8rem;
-  color: var(--faint);
+  color: var(--subtle);
+  line-height: 44px;
 }
 
 blockquote {
@@ -341,20 +393,63 @@ img {
 
 /* ── Responsive ─────────────────────────────────── */
 
-@media (max-width: 760px) {
-  .view { align-items: flex-start; padding: 11vh 1.35rem 2rem; }
-  .view-projects { padding-top: 11vh; padding-bottom: 42vh; }
-  .view-projects .content { display: block; max-height: none; }
-  .projects { margin: 0; padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  .back { margin-top: 3rem; }
-  .art-head { top: auto; right: -4vw; bottom: 9vh; height: min(36vh, 100vw); }
-  .art-hand { top: auto; left: -4vw; bottom: 9vh; height: min(36vh, 100vw); --gain: 0.32; }
-  .art-city { left: -45vw; bottom: -8vw; width: 190vw; }
-  .art-rover { left: -35vw; bottom: -5vw; width: 170vw; }
-  .art-me { position: absolute; top: -1.1rem; right: -0.3rem; width: 5rem; height: 5rem; margin: 0; }
-  h1 { font-size: 2.6rem; }
+@media (max-height: 780px) {
+  .view-projects h1 { font-size: 3.2rem; }
+  .project { margin-bottom: 1.1rem; }
+  .project p { font-size: 0.95rem; }
+  h2 { font-size: 1.55rem; }
+}
+
+@media (max-width: 960px), (max-height: 540px) {
+  .view {
+    min-height: 100dvh;
+    justify-content: center;
+    padding: clamp(2rem, 5svh, 4rem) 6.5vw min(34vw, 12rem);
+  }
+  .view-projects .content {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    max-height: none;
+  }
+  .projects {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .back { grid-area: 1 / 2; margin: 0 0 1.3rem; }
+  .project { margin-bottom: 1.25rem; }
+  .project p { margin: 0; font-size: 1rem; }
+  .links { column-gap: clamp(0.85rem, 4vw, 1.4rem); }
+  .links a { display: inline-flex; align-items: center; min-height: 44px; }
+  :root { --switch-delay: 0.12s; }
+  .art-head, .art-hand { display: none; }
+  .horizon, .art-rover { left: 50%; transform: translateX(-50%); }
+  .horizon { bottom: max(-8vw, -3rem); width: min(190vw, 70rem); }
+  .art-rover { bottom: max(-5vw, -2rem); width: min(170vw, 64rem); }
+  .portrait { width: clamp(5.5rem, 13svh, 8rem); margin: 0 0 0.75rem -0.7rem; }
+  #sound:not([hidden]) { left: auto; top: 0.35rem; right: max(6.5vw - 0.7rem, 50% - 17.2rem); }
+  html[data-view="projects"] .sound-label { display: none; }
+  .back a { anchor-name: --back; }
+  html[data-view="projects"] #sound {
+    top: clamp(2rem, 5svh, 4rem);
+    top: anchor(--back top);
+  }
+  .back { margin-right: 3.4rem; }
+  h1, .view-projects h1 { font-size: clamp(2.6rem, 13vw, 3.75rem); }
+  .view-projects h1 { margin-bottom: 1.3rem; }
+  .nav { column-gap: clamp(1rem, 6vw, 2rem); }
+  .bio { margin-bottom: 1rem; line-height: 1.55; }
+}
+
+@media (max-width: 355px) {
+  .links { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 2rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition-duration: 0.01ms !important; animation: none !important; }
+  * { transition: none !important; animation: none !important; }
+  .social-link:hover { transform: none; }
 }

@@ -1,6 +1,4 @@
-// Switches between the views of the page and draws their illustrations as thousands of small
-// tiles: lit up in place by a ring that spreads through each picture, flown from one picture
-// to the next when the view changes, and loose around the pointer.
+// The artwork is made of tiles that become individual particles in motion.
 (function () {
   var root = document.documentElement;
   var canvas = document.getElementById('cosmos');
@@ -8,6 +6,10 @@
   var store = window.ART = window.ART || {};
 
   function current() {
+    // Strip the empty fragment from the Back link and older bookmarks without reloading.
+    if (!location.hash && location.href.endsWith('#')) {
+      history.replaceState(history.state, '', location.href.slice(0, -1));
+    }
     return location.hash === '#projects' ? 'projects' : 'home';
   }
 
@@ -17,7 +19,12 @@
   }
 
   var view = current();
+  var portraitAt = -10;
+  function chime(name) {
+    window.dispatchEvent(new CustomEvent('chime', { detail: name }));
+  }
   root.dataset.view = view;
+  root.classList.toggle('settled', reduced.matches);
   retitle();
 
   var layers = Array.prototype.map.call(document.querySelectorAll('img.art[data-art]'), function (img, n) {
@@ -26,7 +33,6 @@
       img: img,
       name: img.dataset.art,
       views: (img.dataset.view || '').split(' '),
-      flipView: img.dataset.flip || '',
       // centre x, centre y from the top, radius, squash, tilt in degrees, turns per second,
       // density limit, inner radius, pulse depth
       spin: spin.length >= 6 ? spin : null,
@@ -34,14 +40,13 @@
       origin: img.dataset.origin ? img.dataset.origin.split(',').map(Number) : spin.length >= 6 ? spin : [0.5, 0.5],
       late: img.dataset.late ? img.dataset.late.split(',').map(Number) : null,
       stars: +img.dataset.stars || 0,
-      // pictures inside the text move with it and take no part in the change between figures
+      // The portrait scrolls with the text, independently of the fixed figures.
       inflow: !!img.closest('.view'),
       seed: 13.7 * (n + 1),
       tex: null,
       asked: false,
       t: 0,
       slow: true,
-      flip: img.dataset.flip === view ? 1 : 0,
       rect: new Float32Array(4),
       cols: 1,
       rows: 1,
@@ -55,9 +60,13 @@
     return layer.views.indexOf(view) >= 0;
   }
 
+  function enabled(layer) {
+    return layer.inflow || getComputedStyle(layer.img).display !== 'none';
+  }
+
   // Gives the layer's image its picture, fetching the script that holds it when needed.
   function fetchArt(layer, done) {
-    if (layer.asked) return;
+    if (layer.asked || !enabled(layer)) return;
     layer.asked = true;
     function have() {
       var img = layer.img;
@@ -76,27 +85,38 @@
   var measure = function () {}, wake = measure, arrived = measure, pair = measure;
   var swap = 0;
 
+  function showView() {
+    clearTimeout(swap);
+    swap = 0;
+    root.dataset.view = view;
+    more();
+    root.classList.remove('leaving');
+    root.classList.toggle('settled', reduced.matches);
+    root.style.setProperty('--lead', 'var(--switch-delay, 0.9s)');
+    retitle();
+    window.scrollTo(0, 0);
+    measure();
+    wakeSky();
+  }
+
   function route() {
     var next = current();
     if (next === view) return;
     var figures = layers.filter(function (l) { return !l.inflow; });
     var before = figures.filter(shown);
     view = next;
+    chime(view);
+    portraitAt = wishAt = skyAt = -10;
     var after = figures.filter(shown);
     pair(before.filter(function (l) { return after.indexOf(l) < 0; }),
       after.filter(function (l) { return before.indexOf(l) < 0; }));
     layers.forEach(function (layer) { layer.slow = false; });
-    root.classList.add('leaving');
-    clearTimeout(swap);
-    swap = setTimeout(function () {
-      root.dataset.view = view;
-      more();
-      root.classList.remove('leaving');
-      root.style.setProperty('--lead', '0.9s');
-      retitle();
-      window.scrollTo(0, 0);
-      measure();
-    }, reduced.matches ? 0 : 240);
+    if (reduced.matches) showView();
+    else {
+      root.classList.add('leaving');
+      clearTimeout(swap);
+      swap = setTimeout(showView, 240);
+    }
     layers.forEach(function (layer) { if (shown(layer)) fetchArt(layer, arrived); });
     wake();
   }
@@ -112,106 +132,232 @@
   window.addEventListener('load', more);
   more();
 
-  // Now and then a shooting star crosses the open part of the sky, away from the figure:
-  // a bright head on a slightly falling path, a tapering tail, and dust that glitters out behind.
-  var sky = document.createElement('canvas');
-  sky.className = 'meteor';
-  sky.setAttribute('aria-hidden', 'true');
-  document.body.insertBefore(sky, canvas ? canvas.nextSibling : document.body.firstChild);
+  var sky = document.querySelector('.sky');
   var pen = sky.getContext('2d');
-  var WARM = [255, 244, 228], PEACH = [237, 184, 148], BLUE = [159, 184, 230];
-  function ink(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, a).toFixed(3) + ')'; }
-  function blend(a, b, m) { return [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * m); }); }
+  var portrait = document.querySelector('.portrait');
+  var moon = document.querySelector('.moon');
+  var cursor = { x: -500, y: -500, active: false };
+  var foreground = 'button, a, h1, .bio, .project, .social';
+  var wishAt = -10, skyAt = -10, nextMeteor = 6, meteors = [];
+  var stars = Array.from({ length: 240 }, function () {
+    return { x: Math.random(), y: Math.random(), depth: Math.random(), phase: Math.random() * 6.28, light: 0 };
+  });
 
-  function shoot() {
-    setTimeout(shoot, 9000 + Math.random() * 13000);
-    if (document.hidden || reduced.matches || !pen) return;
-    var scale = Math.min(window.devicePixelRatio || 1, 2), w = window.innerWidth, h = window.innerHeight;
-    sky.width = Math.round(w * scale);
-    sky.height = Math.round(h * scale);
-    var side = view === 'projects' ? 1 : -1;
-    var x0 = w * (0.5 - side * (0.02 + 0.16 * Math.random())), y0 = h * (0.04 + 0.26 * Math.random());
-    var slope = (13 + 13 * Math.random()) * Math.PI / 180;
-    var far = Math.max(w, h) * (0.27 + 0.15 * Math.random());
-    var dx = side * far * Math.cos(slope), dy = far * Math.sin(slope), sag = far * 0.07;
-    var life = 1150 + 450 * Math.random(), born = performance.now(), dust = [], last = born;
-
-    function at(u) {
-      var e = u * (1.5 - 0.5 * u);
-      return [x0 + dx * e, y0 + dy * e + sag * e * e];
-    }
-
-    function draw(now) {
-      var u = Math.min(1, (now - born) / life);
-      var glow = Math.min(1, u / 0.1) * Math.min(1, (1 - u) / 0.35);
-      pen.setTransform(scale, 0, 0, scale, 0, 0);
-      pen.clearRect(0, 0, w, h);
-      pen.globalCompositeOperation = 'lighter';
-      pen.lineCap = 'round';
-
-      if (u < 1) {
-        var steps = 30, span = 0.26 * Math.min(1, u / 0.2);
-        for (var i = 0; i < steps; i++) {
-          var a = u - span * i / steps, b = u - span * (i + 1) / steps;
-          if (b < 0) break;
-          var p = at(a), q = at(b), f = 1 - i / steps;
-          pen.strokeStyle = ink(f > 0.6 ? blend(PEACH, WARM, (f - 0.6) / 0.4) : blend(BLUE, PEACH, f / 0.6), glow * f * f * 0.9);
-          pen.lineWidth = 0.3 + 2.1 * f * f;
-          pen.beginPath();
-          pen.moveTo(p[0], p[1]);
-          pen.lineTo(q[0], q[1]);
-          pen.stroke();
-        }
-
-        var head = at(u), halo = pen.createRadialGradient(head[0], head[1], 0, head[0], head[1], 16);
-        halo.addColorStop(0, ink(WARM, glow));
-        halo.addColorStop(0.12, ink(WARM, 0.75 * glow));
-        halo.addColorStop(0.3, ink(PEACH, 0.2 * glow));
-        halo.addColorStop(1, ink(PEACH, 0));
-        pen.fillStyle = halo;
-        pen.fillRect(head[0] - 16, head[1] - 16, 32, 32);
-        var reach = 11 * glow * (0.8 + 0.2 * Math.sin(now * 0.03));
-        [[1, 0], [0, 1]].forEach(function (axis) {
-          var ray = pen.createLinearGradient(head[0] - axis[0] * reach, head[1] - axis[1] * reach, head[0] + axis[0] * reach, head[1] + axis[1] * reach);
-          ray.addColorStop(0, ink(WARM, 0));
-          ray.addColorStop(0.5, ink(WARM, 0.85 * glow));
-          ray.addColorStop(1, ink(WARM, 0));
-          pen.strokeStyle = ray;
-          pen.lineWidth = 0.9;
-          pen.beginPath();
-          pen.moveTo(head[0] - axis[0] * reach, head[1] - axis[1] * reach);
-          pen.lineTo(head[0] + axis[0] * reach, head[1] + axis[1] * reach);
-          pen.stroke();
-        });
-
-        for (var shed = (now - last) * 0.075 * glow; shed > Math.random(); shed--) {
-          var r = Math.random();
-          dust.push({
-            x: head[0], y: head[1], born: now, life: 500 + 1100 * Math.random(),
-            vx: -dx / far * (10 + 30 * Math.random()) + 22 * (Math.random() - 0.5),
-            vy: -dy / far * (10 + 30 * Math.random()) + 22 * (Math.random() - 0.5),
-            size: 0.5 + 1.1 * r * r, tint: Math.random() < 0.3 ? BLUE : Math.random() < 0.5 ? PEACH : WARM, beat: 6.283 * Math.random()
-          });
-        }
-      }
-      last = now;
-
-      dust = dust.filter(function (d) { return now - d.born < d.life; });
-      dust.forEach(function (d) {
-        var s = (now - d.born) / 1000, t = (now - d.born) / d.life, slow = s / (1 + 1.6 * s);
-        pen.fillStyle = ink(d.tint, Math.pow(1 - t, 1.4) * (0.55 + 0.45 * Math.sin(now * 0.018 + d.beat)));
-        pen.beginPath();
-        pen.arc(d.x + d.vx * slow, d.y + d.vy * slow + 16 * s * s, d.size, 0, 6.283);
-        pen.fill();
-      });
-
-      if (u < 1 || dust.length) requestAnimationFrame(draw);
-      else pen.clearRect(0, 0, w, h);
-    }
-    requestAnimationFrame(draw);
+  function point(x, y, size, opacity) {
+    pen.globalAlpha = opacity;
+    pen.fillStyle = '#ffedc3';
+    pen.beginPath();
+    pen.arc(x, y, size, 0, 2 * Math.PI);
+    pen.fill();
+    if (size < 1.35) return;
+    pen.globalAlpha = opacity * 0.58;
+    pen.fillRect(x - 4 * size, y - 0.4, 8 * size, 0.8);
+    pen.fillRect(x - 0.4, y - 4 * size, 0.8, 8 * size);
+    var glow = pen.createRadialGradient(x, y, 0, x, y, 10 * size);
+    glow.addColorStop(0, '#ffda88b0');
+    glow.addColorStop(0.32, '#ffda8830');
+    glow.addColorStop(1, '#ffc57e00');
+    pen.fillStyle = glow;
+    pen.fillRect(x - 10 * size, y - 10 * size, 20 * size, 20 * size);
   }
-  setTimeout(shoot, 5000 + Math.random() * 4000);
 
+  function connect(points, opacity) {
+    if (!points.length) return;
+    pen.strokeStyle = '#bbd1fb';
+    pen.lineWidth = 0.8;
+    pen.globalAlpha = 0.54 * opacity;
+    pen.beginPath();
+    points.forEach(function (p) { pen.lineTo(p.x, p.y); });
+    pen.stroke();
+    points.forEach(function (p, i) { point(p.x, p.y, i % 3 ? 1.3 : 2.1, opacity); });
+  }
+
+  function meteor(start, x, y, dx, dy) {
+    meteors.push({ start: start, x: x, y: y, dx: dx, dy: dy, duration: 0.9 + Math.random() * 0.6 });
+  }
+
+  function trail(m, now) {
+    var t = (now - m.start) / m.duration;
+    if (t < 0) return true;
+    if (t >= 1) return false;
+    var f = 1 - (1 - t) * (1 - t);
+    var x = m.x + f * m.dx, y = m.y + f * m.dy;
+    var tail = Math.min(0.32, f) * (1 - t);
+    var a = x - m.dx * tail, b = y - m.dy * tail;
+    var gradient = pen.createLinearGradient(a, b, x, y);
+    gradient.addColorStop(0, '#91b5ff00');
+    gradient.addColorStop(0.7, '#ffd39aba');
+    gradient.addColorStop(1, '#fff5df');
+    var glow = Math.sin(t * Math.PI);
+    pen.globalAlpha = glow;
+    pen.strokeStyle = gradient;
+    pen.lineWidth = 1.6;
+    pen.beginPath();
+    pen.moveTo(a, b);
+    pen.lineTo(x, y);
+    pen.stroke();
+    for (var i = 1; i < 25; i++) {
+      var s = i / 25;
+      point(x - s * tail * m.dx, y - s * tail * m.dy + s * 9 * Math.sin(i * 43 + t * 6), 0.7, (1 - s) * glow);
+    }
+    point(x, y, 2, glow);
+    return true;
+  }
+
+  var lastSky = 0, skyFrame = 0;
+
+  function glint(layer, strength, shoreline) {
+    var rect = layer.rect, spot = shoreline ? layer.origin : layer.late || layer.origin;
+    var x = (rect[0] + rect[2] * spot[0]) / dpr;
+    var y = (height - rect[1] - rect[3] * (1 - spot[1])) / dpr;
+    var reach = (layer.late ? Math.min(85, rect[3] / dpr * 0.2) : Math.min(125, rect[2] / dpr * 0.6)) * strength;
+    if (shoreline) {
+      pen.save();
+      pen.translate(x, y);
+      pen.scale(2.4, 0.48);
+      x = y = 0;
+    }
+    var flare = pen.createRadialGradient(x, y, 0, x, y, reach);
+    flare.addColorStop(0, '#fff7d8');
+    flare.addColorStop(0.08, '#ffdfa084');
+    flare.addColorStop(0.35, '#d3997038');
+    flare.addColorStop(1, '#ffcb7900');
+    pen.globalAlpha = strength;
+    pen.fillStyle = flare;
+    pen.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+    pen.fillRect(x - reach, y - 0.6, reach * 2, 1.2);
+    point(x, y, 3.8, strength);
+    if (shoreline) pen.restore();
+  }
+
+  function drawSky(ms) {
+    skyFrame = 0;
+    var still = reduced.matches;
+    var now = (still ? performance.now() : ms) / 1000;
+    var age = now - portraitAt, wish = now - wishAt;
+    if (!still) skyFrame = requestAnimationFrame(drawSky);
+    if (ms - lastSky < 30 && skyFrame) return;
+    lastSky = ms;
+    var w = innerWidth, h = innerHeight, scale = Math.min(devicePixelRatio, 2);
+    if (sky.width !== Math.round(w * scale) || sky.height !== Math.round(h * scale)) {
+      sky.width = Math.round(w * scale);
+      sky.height = Math.round(h * scale);
+    }
+    pen.setTransform(scale, 0, 0, scale, 0, 0);
+    pen.clearRect(0, 0, w, h);
+    if (live && !still && clock < 2.1) {
+      layers.forEach(function (layer) {
+        if (!shown(layer) || !layer.rect[2] || (!layer.slow && !layer.late)) return;
+        var shoreline = layer.late && clock < 1;
+        var peak = shoreline ? 0.51 : layer.late ? 1.53 : 0.36;
+        var strength = Math.max(0, 1 - Math.abs(clock - peak) / 0.45);
+        if (strength > 0) glint(layer, strength * strength * (3 - 2 * strength), shoreline);
+      });
+    }
+    var text = document.querySelector('.view-' + root.dataset.view + ' .content').getBoundingClientRect();
+    var top = root.dataset.view === 'home' ? document.querySelector('.view-home h1').getBoundingClientRect().top : text.top;
+    var close = [], count = Math.min(stars.length, Math.ceil(w * h / 5300));
+    var pulse = !still && now - skyAt < 1.6;
+    for (var i = 0; i < count; i++) {
+      var star = stars[i];
+      var x = w * star.x, y = h * star.y;
+      var dist = Math.hypot(x - cursor.x, y - cursor.y);
+      var bright = (cursor.active && dist < 116) || (pulse && dist < 155);
+      star.light += ((bright ? 1 : 0) - star.light) * 0.15;
+      var near = still ? 0 : star.light;
+      x += (cursor.x - x) * near * 0.16 * star.depth;
+      y += (cursor.y - y) * near * 0.16 * star.depth;
+      var quiet = x > text.left - 8 && x < text.right + 8 && y > top && y < text.bottom;
+      var twinkle = 0.5 + 0.5 * Math.sin((still ? 0 : now) * (0.65 + star.depth) + star.phase);
+      var opacity = (0.11 + twinkle * 0.4 * star.depth + near * 0.4) * (quiet ? 0.16 : 1);
+      var accent = still && !quiet && star.depth > 0.90 && twinkle > 0.68;
+      point(x, y, accent ? 1.65 : 0.45 + star.depth * 0.58 + near * 0.5, opacity);
+      if (!quiet && near > 0.12 && dist < 160 && close.length < 6) close.push({ x: x, y: y, light: near });
+    }
+    if (close.length > 1) {
+      close.sort(function (a, b) { return a.x - b.x; });
+      connect(close, close[0].light * 0.7);
+    }
+    if ((pulse && close.length < 3) || (still && now - skyAt < 1.6)) {
+      var spread = still ? 1 : Math.min(1, (now - skyAt) * 3);
+      var points = [[-66, 10], [-36, -21], [0, 0], [24, -31], [52, -17]];
+      connect(points.map(function (p) {
+        return { x: cursor.x + p[0] * spread, y: cursor.y + p[1] * spread };
+      }), still ? 1 : Math.sin(Math.max(0, now - skyAt) * Math.PI / 1.6));
+    }
+    if (age < 1.9 && view === 'home') {
+      var r = portrait.getBoundingClientRect();
+      var path = [[0.1,0.53],[0.29,0.26],[0.55,0.12],[0.78,0.32],[0.71,0.52],[0.46,0.46],[0.29,0.26]];
+      var alpha = still ? 1 : Math.max(0, Math.min(1, (age - 0.12) * 3, (1.65 - age) * 3));
+      connect(path.map(function (p) { return { x: r.left + r.width * p[0], y: r.top + r.height * p[1] }; }), alpha);
+    }
+    if (wish < 2 && view === 'home') {
+      var box = moon.getBoundingClientRect();
+      point(box.left + box.width / 2, box.top + box.height / 2, 5, still ? 1 : Math.sin(wish * 1.57) ** 2);
+    }
+    if (!still && now >= nextMeteor && w > 960) {
+      var dir = view === 'projects' ? 1 : -1;
+      meteor(now, w * (0.5 - dir * 0.12), h * (0.04 + 0.1 * Math.random()), dir * w * 0.38, h * 0.16);
+      nextMeteor = now + 9 + Math.random() * 13;
+    }
+    meteors = meteors.filter(function (m) { return trail(m, now); });
+  }
+
+  function wakeSky() {
+    if (pen && !skyFrame) skyFrame = requestAnimationFrame(drawSky);
+  }
+
+  // A still constellation needs just two frames, one to show it and one to clear it.
+  function revealSky(duration) {
+    wakeSky();
+    if (reduced.matches) setTimeout(wakeSky, duration);
+  }
+
+  portrait.addEventListener('click', function () {
+    portraitAt = performance.now() / 1000;
+    chime('portrait');
+    revealSky(1900);
+  });
+  moon.addEventListener('click', function () {
+    var now = performance.now() / 1000;
+    if (now - wishAt < 2) return;
+    wishAt = now;
+    chime('moon');
+    if (!reduced.matches) {
+      for (var i = 0; i < 10; i++) {
+        meteor(now + i * 0.19, innerWidth * (0.2 + Math.random()), innerHeight * Math.random() * 0.38,
+          -innerWidth * (0.25 + Math.random() * 0.38), innerHeight * (0.13 + Math.random() * 0.22));
+      }
+    }
+    revealSky(2000);
+  });
+  window.addEventListener('click', function (e) {
+    if (e.target.closest(foreground) || !getSelection().isCollapsed) return;
+    cursor.x = e.clientX;
+    cursor.y = e.clientY;
+    skyAt = performance.now() / 1000;
+    chime('sky');
+    revealSky(1600);
+  });
+  window.addEventListener('resize', wakeSky);
+  window.addEventListener('scroll', function () { if (reduced.matches) wakeSky(); }, { passive: true });
+  reduced.addEventListener('change', function () {
+    if (reduced.matches) {
+      root.classList.add('settled');
+      if (swap) showView();
+    }
+    meteors = [];
+    portraitAt = wishAt = skyAt = -10;
+    stars.forEach(function (star) { star.light = 0; });
+    wakeSky();
+  });
+  wakeSky();
+
+  window.addEventListener('resize', function () {
+    layers.forEach(function (layer) { fetchArt(layer, arrived); });
+    measure();
+    wake();
+  });
   var gl = canvas && layers.length && canvas.getContext('webgl2', { antialias: false, alpha: false });
   if (!gl) {
     layers.forEach(function (layer) { fetchArt(layer, arrived); });
@@ -219,7 +365,7 @@
   }
 
   var TILE = 4;
-  var END = 3.2;
+  var END = 1.8;
   var MORPH = 2.2;
   var BASE = [0.110, 0.114, 0.125];
 
@@ -229,6 +375,7 @@
     'uniform vec4 u_rect;',
     'uniform vec4 u_spin;',
     'uniform vec4 u_spin2;',
+    'uniform vec4 u_face;',
     'uniform float u_pulse;',
     'uniform float u_sharp;',
 
@@ -268,6 +415,21 @@
     // The picture at a point: inside the disc it turns about the disc centre and breathes
     // with u_pulse.
     'vec3 art(vec2 p, float lod) {',
+    '  if (u_face.w >= 0.0) {',
+    '    bool left = p.x < 0.6;',
+    '    vec2 eye = left ? vec2(0.457, 0.547) : vec2(0.703, 0.532);',
+    '    vec2 radius = left ? vec2(0.079, 0.052) : vec2(0.048, 0.049);',
+    '    vec2 v = (p - eye) / radius;',
+    '    float mask = 1.0 - smoothstep(0.8, 1.18, length(v));',
+    '    if (mask > 0.0) {',
+    '      float lid = u_face.z * mask;',
+    '      float curve = v.y + 0.38 - 0.22 * v.x * v.x;',
+    '      vec3 iris = pick(p - u_face.xy * mask, lod);',
+    '      vec3 skin = pick(p - vec2(0.0, 0.115), lod);',
+    '      float closed = 1.0 - smoothstep(0.07, 0.21, abs(curve));',
+    '      return mix(iris, skin * (1.0 - closed), smoothstep(0.0, 0.85, lid));',
+    '    }',
+    '  }',
     '  vec3 piece = pick(p, lod);',
     '  if (u_spin.z <= 0.0) return piece;',
     '  vec2 e = toDisc(p);',
@@ -290,9 +452,9 @@
     'uniform float u_dpr;',
     'uniform float u_t;',
     'uniform float u_time;',
-    'uniform float u_flip;',
     'uniform float u_seed;',
     'uniform vec3 u_ptr;',
+    'uniform vec4 u_idle;',
     'uniform vec3 u_wave;',
     'uniform sampler2D u_other;',
     'uniform vec4 u_orect;',
@@ -308,7 +470,6 @@
     'flat out vec2 v_center;',
     'flat out vec3 v_dot;',
     'flat out float v_form;',
-    'flat out float v_side;',
     'flat out float v_star;',
 
     'vec4 hash4(vec2 p) {',
@@ -343,29 +504,66 @@
     '  vec4 h = hash4(cell + u_seed);',
     '  vec4 k = hash4(cell.yx + u_seed + 71.0);',
 
-    // A mirrored picture turns each tile into a dot, then sends it in an arc to the opposite side.
-    '  float turn = clamp(u_flip * 1.7 - 0.7 * mix(k.w, uv.x, 0.5), 0.0, 1.0);',
-    '  float f = smoothstep(0.14, 0.86, turn);',
-    '  float air = sin(3.14159 * f);',
-    '  float lifted = smoothstep(0.0, 0.14, turn) * smoothstep(1.0, 0.86, turn);',
+    // Small rotations about the neck, wrist and knuckles. Keep the cut edges anchored.
     '  vec2 home = u_rect.xy + uv * u_rect.zw;',
-    '  home.x = mix(home.x, 2.0 * u_rect.x + u_rect.z - home.x, f) + air * (h.x - 0.5) * 0.45 * u_res.x;',
-    '  home.y += air * (0.03 + 0.2 * h.w * h.w) * u_res.y;',
+    '  if (u_idle.x != 0.0) {',
+    '    vec2 arm = (uv - vec2(0.81, 0.31)) * u_rect.zw;',
+    '    float neck = smoothstep(0.04, 0.30, uv.y + 0.52 * (0.8 - uv.x));',
+    '    home += vec2(-arm.y * (1.0 - smoothstep(0.83, 1.0, uv.x)), arm.x) * u_idle.x * neck;',
+    '  } else if (u_idle.w != 0.0 || u_idle.y != 0.0) {',
+    '    vec2 wrist = (uv - vec2(0.32, 0.26)) * u_rect.zw;',
+    '    vec2 lift = vec2(-wrist.y, wrist.x) * u_idle.y * smoothstep(0.10, 0.36, uv.x);',
+    '    bool thumb = uv.x < 0.54;',
+    '    vec2 joint = thumb ? vec2(0.37, 0.47) : vec2(0.70, 0.39);',
+    '    vec2 tip = (uv - joint) * u_rect.zw;',
+    '    float curl = smoothstep(joint.y, joint.y + 0.13, uv.y) * (thumb ? -0.75 : 1.0);',
+    '    curl *= smoothstep(0.0, 0.065, abs(uv.x - 0.54)) * (1.0 - smoothstep(0.62, 0.70, uv.y));',
+    // The planet shares the wrist's arc. Only the fingers curl around it.
+    '    vec2 ring = (uv - u_spin.xy) * vec2(u_rect.z / u_rect.w, 1.0);',
+    '    ring.y -= 0.24 * ring.x;',
+    '    float planet = 1.0 - smoothstep(1.0, 1.42, length(ring / vec2(0.092, 0.054)));',
+    '    lift += vec2(-tip.y, tip.x) * curl * u_idle.z * (1.0 - planet);',
+    '    lift.y += u_idle.w * u_rect.w * planet;',
+    '    home += lift;',
+    '  }',
 
-    // The picture lights up in place: a ring spreads from its origin, each tile flashes as a
-    // dot when the ring reaches it, then sharpens. The disc opens first, and one late spot
-    // (u_late: centre, radius, how far it rises) comes last, rising into its place.
-    '  vec2 shape = vec2(u_rect.z / u_rect.w, 1.0);',
-    '  float ringAt = length((uv - u_origin) * shape) / length((step(u_origin, vec2(0.5)) - u_origin) * shape);',
-    '  float when = rim < 1.0 ? 0.1 + 0.45 * rim : 0.4 + 1.9 * pow(ringAt, 0.85);',
-    '  float late = u_late.z > 0.0 ? 1.0 - smoothstep(0.7, 1.0, length((uv - u_late.xy) * shape) / u_late.z) : 0.0;',
-    '  when = mix(when, 2.3, late) + 0.1 * h.z;',
-    '  float pop = clamp((u_t - when) / 0.5, 0.0, 1.0);',
-    '  if (pop <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }',
-    '  float lit = smoothstep(0.0, 0.3, pop);',
-    '  float settle = smoothstep(0.0, 1.0, pop);',
+    // Light spreads from the shore. The ridges rise above it and the reflection follows below.
     '  vec2 pos = home;',
-    '  pos.y -= late * u_late.w * u_rect.w * (1.0 - settle) * (1.0 - settle);',
+    '  float pop = 1.0, lit = 1.0;',
+    '  float lifted = max(u_face.w, 0.0);',
+    '  if (u_t < 1.8 || lifted > 0.0) {',
+    '    if (u_stars > 0.0) {',
+    '      vec2 delta = uv - u_origin;',
+    '      float shore = min(1.0, 2.0 * abs(delta.x));',
+    '      float water = step(delta.y, 0.0);',
+    '      float level = min(1.0, 3.4 * abs(delta.y));',
+    '      float start = 0.07 + 0.64 * shore + 0.26 * level + 0.09 * h.z + 0.13 * water;',
+    '      float moon = u_late.z > 0.0 ? 1.0 - smoothstep(0.52, 0.9, length((uv - u_late.xy) * u_rect.zw) / (u_late.z * u_rect.w)) : 0.0;',
+    '      float t = u_t - mix(start, 0.94, moon);',
+    '      lit = smoothstep(0.0, 0.14, t);',
+    '      pop = smoothstep(0.42, 0.61, t);',
+    '      float rise = smoothstep(0.0, 0.51, t);',
+    '      float curl = sin(3.14159 * rise);',
+    '      float ripple = sin(120.0 * delta.y - 6.28 * rise + 5.0 * delta.x);',
+    '      pos.y -= mix(delta.y, u_late.w, moon) * u_rect.w * (1.0 - rise);',
+    '      pos.x += u_rect.w * curl * mix(0.036 * (h.x - 0.5) - 0.09 * delta.x, 0.045 * ripple, water);',
+    '      pos += (k.xy - 0.5) * (1.0 - pop) * u_rect.zw / u_grid;',
+    '      avg = mix(avg, lum * vec3(1.0, 0.78, 0.41), (1.0 - rise) * 0.92);',
+    '    } else {',
+    '      vec2 center = u_rect.xy + u_origin * u_rect.zw;',
+    '      float r = length(home - center) / u_rect.w;',
+    '      float delay = 0.18 * h.z + min(0.55, 0.72 * r);',
+    '      float t = clamp((u_t - delay) / 0.82, 0.0, 1.0);',
+    '      lit = smoothstep(0.0, 0.24, u_t - 0.26 * k.w);',
+    '      pop = smoothstep(0.82, 1.0, t);',
+    '      float drift = max(1.0 - smoothstep(0.0, 1.0, t), lifted);',
+    '      float radius = 0.012 + pow(h.y, 1.65) * (u_face.w >= 0.0 ? 0.65 : 0.78);',
+    '      float angle = 2.0944 * floor(3.0 * k.z) + 6.5 * radius - 3.2 * drift + 0.44 * (h.w - 0.5) + 1.7 * u_t;',
+    '      vec2 arm = vec2(cos(angle), sin(angle));',
+    '      arm = vec2(arm.x - 0.45 * arm.y, 0.45 * arm.x + 0.58 * arm.y);',
+    '      pos = mix(home, center + arm * radius * u_rect.w, drift);',
+    '    }',
+    '  }',
 
     // When one picture gives way to another (u_morph.x runs 0..1; u_morph.y is 0 for the one
     // leaving, 1 for the one arriving), each tile travels in an arc between its own place and a
@@ -382,8 +580,9 @@
     '    float along = clamp((u_morph.x - 0.3 * turnAt) / 0.7, 0.0, 1.0);',
     '    away = mix(along, 1.0 - along, u_morph.y);',
     '    vec2 spot = vec2(0.5);',
-    '    if (rim < 1.0 && u_ospin.z > 0.0) {',
-    '      spot = fromDisc(toDisc(uv) * 0.9, u_ospin, u_otilt, u_orect);',
+    '    if ((rim < 1.0 || u_face.w >= 0.0) && u_ospin.z > 0.0) {',
+    '      vec2 disc = u_face.w >= 0.0 ? (uv - 0.5) * 1.6 : toDisc(uv) * 0.9;',
+    '      spot = fromDisc(disc, u_ospin, u_otilt, u_orect);',
     '      other = textureLod(u_other, spot, 3.0).rgb;',
     '    } else {',
     '      float best = -1.0;',
@@ -412,24 +611,31 @@
     '    vis = 1.0 - smoothstep(0.8, 1.0, e);',
     '  }',
 
-    // The pointer and the ring from a click push nearby tiles away.
-    '  vec2 d = pos - u_ptr.xy;',
-    '  float dl = max(length(d), 1e-3);',
-    '  float near = max(0.0, 1.0 - dl / (120.0 * u_dpr));',
-    '  vec2 push = d / dl * u_ptr.z * near * near * 44.0 * u_dpr * (0.35 + 1.3 * k.x);',
-    '  vec2 w = pos - u_wave.xy;',
-    '  float wl = max(length(w), 1e-3);',
-    '  float ring = (wl - u_wave.z * 900.0 * u_dpr) / (46.0 * u_dpr);',
-    '  push += w / wl * exp(-ring * ring) * exp(-u_wave.z * 2.4) * step(0.0, u_wave.z) * 30.0 * u_dpr * (0.3 + 1.4 * k.y);',
-    '  pos += push;',
+    // A passing cursor curls the loose dots. A tap sends out a wave with a smaller return stroke.
+    '  vec2 push = vec2(0.0);',
+    '  if (u_face.w < 0.0) {',
+    '    vec2 d = (pos - u_ptr.xy) / u_dpr;',
+    '    float dl = max(length(d), 0.001);',
+    '    float near = max(0.0, 1.0 - dl / 125.0);',
+    '    vec2 swirl = vec2(-d.y, d.x) * (0.75 + 0.25 * sin(u_time * 2.0 + h.y));',
+    '    push = (d + swirl) / dl * u_ptr.z * near * near * 36.0 * (0.45 + k.x);',
+    '    if (u_wave.z < 1.8) {',
+    '      vec2 w = (pos - u_wave.xy) / u_dpr;',
+    '      float wl = max(length(w), 0.001);',
+    '      float ring = (wl - u_wave.z * 710.0) / 52.0;',
+    '      push += w / wl * cos(ring * 2.2) * exp(-ring * ring * 0.55 - u_wave.z * 2.1) * 36.0 * (0.4 + k.y);',
+    '    }',
+    '    push *= u_dpr;',
+    '    pos += push;',
+    '  }',
 
     // Tiles in the air or pushed aside are round dots of their colour.
     '  float loose = max(smoothstep(0.4, 2.0, length(push) / u_dpr), lifted);',
     '  float form = smoothstep(0.35, 1.0, pop) * (1.0 - loose) * (1.0 - smoothstep(0.0, 0.12, away));',
     '  vec2 tile = u_rect.zw / u_grid;',
     '  float full = max(tile.x, tile.y) + 1.5;',
-    '  float star = u_dpr * mix(1.3, 3.2, pow(k.z, 5.0));',
-    '  float size = mix(star, full * 0.85, 1.0 - 0.5 * lifted) * mix(0.3, 1.0, lit);',
+    '  float star = u_dpr * mix(1.5, 3.6, pow(k.z, 5.0));',
+    '  float size = mix(star * (1.0 + 0.4 * loose), full * 0.85, pop * (1.0 - loose)) * mix(0.3, 1.0, lit);',
     '  size = mix(size, star * 1.3, flight);',
     // A star is a small dot; one in nine is larger and throws four rays.
     '  float rays = step(0.89, sky.w);',
@@ -443,12 +649,11 @@
 
     '  float blink = 0.8 + 0.2 * sin(u_time * (1.0 + 2.0 * k.x) + 50.0 * h.x);',
     '  if (sky.x > 0.0) blink = 0.3 + 0.9 * pow(0.5 + 0.5 * sin(u_time * (0.5 + 1.6 * k.x) + 50.0 * h.x), 3.0);',
-    '  float flash = 1.0 + 1.4 * (1.0 - smoothstep(0.1, 0.8, pop));',
+    '  float flash = 1.0 + 1.25 * (1.0 - pop) + 0.65 * loose;',
     '  v_dot = mix(avg / lum * min(1.0, lum * 1.5), other, carried) * (1.0 + 0.6 * flight) * vis * blink * lit * flash;',
     '  v_uv = uv;',
     '  v_center = pos;',
     '  v_form = form;',
-    '  v_side = f < 0.5 ? 1.0 : -1.0;',
     '}'
   ].join('\n');
 
@@ -459,12 +664,12 @@
     'uniform float u_gain;',
     'uniform float u_lod;',
     'uniform float u_time;',
+    'uniform int u_scene;',
     ART,
     'flat in vec2 v_uv;',
     'flat in vec2 v_center;',
     'flat in vec3 v_dot;',
     'flat in float v_form;',
-    'flat in float v_side;',
     'flat in float v_star;',
     'out vec4 color;',
 
@@ -475,9 +680,43 @@
     '  return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), f.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + 1.0), f.x), f.y);',
     '}',
 
+    // Work in the landscape drawings' 1600 by 538 coordinates so light follows each tile.
+    'vec3 landscape(vec3 ink, vec2 xy) {',
+    '  if (u_scene == 2) {',
+    '    vec2 d = xy - vec2(832.0, 374.0);',
+    '    if (abs(d.x) > 130.0 || abs(d.y) > 48.0) return ink;',
+    // A slow beacon, with a narrower flare and a pool of light across the ground.
+    '    float breath = 0.5 + 0.5 * sin(1.38 * u_time + 0.45);',
+    '    float r = length(d);',
+    '    float halo = exp(-r / (4.0 + 8.0 * breath));',
+    '    float ray = exp(-abs(d.y) * 0.84 - abs(d.x) * 0.046);',
+    '    vec2 floorLight = (d - vec2(0.0, 22.0)) / vec2(64.0, 9.0);',
+    '    float spill = exp(-dot(floorLight, floorLight)) * ink.r;',
+    '    ink *= 1.0 - 0.52 * (1.0 - breath) * (1.0 - smoothstep(2.0, 19.0, r));',
+    '    return ink + vec3(1.0, 0.71, 0.31) * breath * (1.25 * halo + 0.55 * ray + 0.42 * spill);',
+    '  }',
+    '  if (xy.y < 352.0 || xy.y > 442.0 || abs(xy.x - 820.0) > 244.0) return ink;',
+    // Separate rhythms for warm windows and occasional glints along the skyline.
+    '  vec2 pane = xy / vec2(3.6, 2.8);',
+    '  float seed = grain(floor(pane));',
+    '  float spot = 1.0 - smoothstep(0.05, 0.56, length(fract(pane) - 0.5));',
+    '  float warm = smoothstep(0.08, 0.4, ink.r - ink.b);',
+    '  float window = 0.5 + 0.5 * sin(6.28 * seed + u_time * (1.2 + 1.9 * seed));',
+    '  ink *= 1.0 + warm * (0.76 * spot * window * window - 0.09);',
+    '  float block = floor(xy.x / 24.0);',
+    '  float phase = grain(vec2(block, 5.0));',
+    '  float glow = pow(0.5 + 0.5 * cos(phase * 6.28 + u_time * (1.25 + phase)), 8.0);',
+    '  float roof = exp(-pow(abs(block - 33.5) / 5.0, 2.0));',
+    '  vec2 lamp = vec2(24.0 * block + 8.0 + 8.0 * phase, 409.0 - roof * (8.0 + 28.0 * grain(vec2(block, 2.0))));',
+    '  vec2 d = abs(xy - lamp);',
+    '  float glint = exp(-length(d) * 0.47) + 0.6 * exp(-min(d.x, d.y) * 1.8 - max(d.x, d.y) * 0.25);',
+    '  float reflection = exp(-0.22 * d.x - abs(xy.y - 420.0) * 0.16) * ink.b;',
+    '  return ink + glow * (glint + reflection) * vec3(1.0, 0.91, 0.72);',
+    '}',
+
     'void main() {',
     '  vec2 off = (gl_FragCoord.xy - v_center) / u_rect.zw;',
-    '  vec2 p = v_uv + vec2(off.x * v_side, off.y);',
+    '  vec2 p = v_uv + off;',
     '  vec3 piece = art(p, u_lod);',
 
     // Lone specks in the dark are stars: each brightens and dims at its own pace.
@@ -486,6 +725,7 @@
     '  vec2 q = p * vec2(textureSize(u_art, 0));',
     '  float beat = 0.5 + 0.5 * sin(u_time * (0.7 + 1.5 * drift(q / 90.0 + 7.0)) + 30.0 * drift(q / 60.0));',
     '  piece *= mix(1.0, 0.5 + 1.3 * beat * beat, lone);',
+    '  if (u_scene != 0) piece = landscape(piece, vec2(p.x, 1.0 - p.y) * vec2(1600.0, 538.0));',
     '  vec2 c = gl_PointCoord - 0.5;',
     '  float shape = smoothstep(0.5, 0.12, length(c));',
     '  if (v_star > 0.0) {',
@@ -498,8 +738,9 @@
     '}'
   ].join('\n');
 
-  var NAMES = ['u_art', 'u_other', 'u_orect', 'u_ospin', 'u_otilt', 'u_morph', 'u_near', 'u_origin', 'u_late', 'u_stars', 'u_rect', 'u_grid', 'u_res', 'u_dpr', 'u_t', 'u_time', 'u_flip', 'u_seed', 'u_ptr', 'u_wave',
-    'u_spin', 'u_spin2', 'u_base', 'u_gain', 'u_lod', 'u_pulse', 'u_sharp'];
+  var NAMES = ['u_art', 'u_other', 'u_orect', 'u_ospin', 'u_otilt', 'u_morph', 'u_near', 'u_origin', 'u_late', 'u_stars',
+    'u_rect', 'u_grid', 'u_res', 'u_dpr', 'u_t', 'u_time', 'u_face', 'u_seed', 'u_ptr', 'u_wave',
+    'u_spin', 'u_spin2', 'u_base', 'u_gain', 'u_lod', 'u_pulse', 'u_sharp', 'u_idle', 'u_scene'];
 
   function compile(type, src) {
     var s = gl.createShader(type);
@@ -564,7 +805,7 @@
     }
     layers.forEach(function (layer) {
       var r = layer.img.getBoundingClientRect();
-      if (!r.width && layer.rect[2]) return;
+      if (layer.inflow && !r.width && layer.t > 0 && !shown(layer)) return;
       layer.rect[0] = r.left * dpr;
       layer.rect[1] = (window.innerHeight - r.bottom) * dpr;
       layer.rect[2] = r.width * dpr;
@@ -581,6 +822,8 @@
   // Pictures turning into one another, pair by pair: in each, `from` leaves and `to` arrives,
   // and `p` runs 0..1 for all of them together.
   var morph = { pairs: [], p: 0, goal: 1 };
+  var profile = layers.find(function (l) { return l.name === 'me'; });
+  var hand = layers.find(function (l) { return l.name === 'hand'; });
 
   function mateOf(layer) {
     for (var i = 0; i < morph.pairs.length; i++) {
@@ -606,6 +849,14 @@
       morph.pairs.push({ from: out, to: inn });
       inn.t = END;
     });
+    // The hand still pairs with the head. Its planet also collects the portrait's dots.
+    if (profile.tex && hand.rect[2] && mateOf(hand)) {
+      if (arriving(hand)) morph.pairs.push({ from: profile, to: hand });
+      else {
+        morph.pairs.push({ from: hand, to: profile });
+        profile.t = END;
+      }
+    }
     morph.p = 0;
     morph.goal = 1;
   };
@@ -630,16 +881,31 @@
         return;
       }
       var on = layer.tex && shown(layer);
-      var mirrored = layer.flipView === view ? 1 : 0;
       if (still) {
         layer.t = on ? END : 0;
-        layer.flip = mirrored;
         return;
       }
-      layer.t = toward(layer.t, on ? END : 0, dt * (on ? (layer.slow ? 1 : 1.55) : 2.8));
+      var speed = on ? (layer.slow ? 1 : 1.55) : 2.8;
+      if (layer.inflow) speed = on ? 1.6 : 4;
+      layer.t = toward(layer.t, on ? END : 0, dt * speed);
       if (layer.t >= END) layer.slow = false;
-      layer.flip = toward(layer.flip, mirrored, dt / 1.9);
     });
+  }
+
+  function pose(layer, mate) {
+    if (reduced.matches || !layer.spin) return gl.uniform4f(loc.u_idle, 0, 0, 0, 0);
+    var away = mate ? (arriving(layer) ? 1 - morph.p : morph.p) : 0;
+    var f = Math.max(0, Math.min(1, (layer.t - 1.18) / (END - 1.18), 1 - away * 4));
+    var weight = f * f * (3 - 2 * f);
+    if (layer === hand) {
+      var lift = Math.sin(0.93 * clock);
+      var curl = Math.sin(0.93 * clock - 0.8) + 0.32 * Math.sin(1.61 * clock);
+      var hover = 0.005 * Math.sin(1.29 * clock - 0.5);
+      gl.uniform4f(loc.u_idle, 0, weight * 0.017 * lift, weight * 0.046 * curl, weight * hover);
+    } else {
+      var nod = Math.pow(0.5 - 0.5 * Math.cos(0.51 * clock), 5);
+      gl.uniform4f(loc.u_idle, weight * (0.012 * Math.sin(1.06 * clock) + 0.024 * nod - 0.006), 0, 0, 0);
+    }
   }
 
   function draw() {
@@ -648,13 +914,18 @@
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(loc.u_res, width, height);
     gl.uniform1f(loc.u_dpr, dpr);
-    gl.uniform1f(loc.u_time, clock);
+    gl.uniform1f(loc.u_time, still ? 0 : clock);
     gl.uniform3f(loc.u_ptr, ptr.x, ptr.y, still ? 0 : ptr.on);
     gl.uniform3f(loc.u_wave, ripple.x, ripple.y, clock - ripple.at);
     layers.forEach(function (layer) {
-      if (!layer.tex || layer.t <= 0) return;
+      if (!layer.tex || !layer.rect[2] || layer.t <= 0) return;
       var spin = layer.spin;
       var mate = mateOf(layer);
+      if (layer.inflow && mate && !mate.rect[2]) {
+        if (!shown(layer)) return;
+        mate = null;
+      }
+      if (layer.inflow && !mate && shown(layer) && root.dataset.view !== view) return;
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, (mate || layer).tex);
       gl.activeTexture(gl.TEXTURE0);
@@ -672,20 +943,34 @@
       gl.uniform4fv(loc.u_rect, layer.rect);
       gl.uniform2f(loc.u_grid, layer.cols, layer.rows);
       gl.uniform1f(loc.u_t, layer.t);
-      gl.uniform1f(loc.u_flip, layer.flip);
+      pose(layer, mate);
+      if (layer.name === 'me' && !still) {
+        var age = performance.now() / 1000 - portraitAt;
+        var scatter = Math.max(0, Math.min(1, age / 0.48, (1.9 - age) / 0.72));
+        var blink = Math.max(0, 1 - Math.abs(clock % 5.7 - 2.2) / 0.13, 1 - Math.abs(age - 2.05) / 0.14);
+        var x = (ptr.x - layer.rect[0] - layer.rect[2] / 2) / (240 * dpr);
+        var y = (ptr.y - layer.rect[1] - layer.rect[3] / 2) / (240 * dpr);
+        gl.uniform4f(loc.u_face, 0.014 * Math.tanh(x) * ptr.on, 0.009 * Math.tanh(y) * ptr.on,
+          blink, scatter * scatter * (3 - 2 * scatter));
+      } else {
+        gl.uniform4f(loc.u_face, 0, 0, 0, layer.name === 'me' ? 0 : -1);
+      }
       gl.uniform1f(loc.u_seed, layer.seed);
-      gl.uniform1f(loc.u_gain, layer.gain);
+      var fading = layer.inflow && !mate && !shown(layer);
+      gl.uniform1f(loc.u_gain, fading ? Math.min(1, layer.t / 1.5) : layer.gain);
       gl.uniform1f(loc.u_lod, layer.lod);
       gl.uniform1f(loc.u_sharp, layer.sharp);
       gl.uniform2f(loc.u_origin, layer.origin[0], 1 - layer.origin[1]);
       gl.uniform1f(loc.u_stars, layer.stars);
+      gl.uniform1i(loc.u_scene, layer.name === 'city' ? 1 : layer.name === 'rover' ? 2 : 0);
       var late = layer.late;
       gl.uniform4f(loc.u_late, late ? late[0] : 0, late ? 1 - late[1] : 0, late ? late[2] : 0, late ? late[3] : 0);
       if (spin) {
         gl.uniform4f(loc.u_spin, spin[0], 1 - spin[1], spin[2], spin[3]);
-        var unwind = 2.2 * Math.pow(1 - Math.min(1, layer.t / 2.4), 3);
-        gl.uniform4f(loc.u_spin2, spin[4] * Math.PI / 180, (clock * spin[5] % 1) * 2 * Math.PI + unwind, spin[6] || 0, spin[7] || 0);
-        gl.uniform1f(loc.u_pulse, 1 - (spin[8] || 0) * (0.5 + 0.5 * Math.sin(clock * 1.1)));
+        var unwind = 1.4 * Math.pow(1 - layer.t / END, 3);
+        var angle = still ? 0 : (clock * spin[5] % 1) * 2 * Math.PI + unwind;
+        gl.uniform4f(loc.u_spin2, spin[4] * Math.PI / 180, angle, spin[6] || 0, spin[7] || 0);
+        gl.uniform1f(loc.u_pulse, still ? 1 : 1 - (spin[8] || 0) * (0.5 + 0.5 * Math.sin(clock * 1.1)));
       } else {
         gl.uniform4f(loc.u_spin, 0, 0, 0, 1);
         gl.uniform1f(loc.u_pulse, 1);
@@ -716,28 +1001,50 @@
   };
 
   // The first pictures all start together, once they are on the graphics card.
-  var waiting = layers.filter(shown).length;
+  var waiting = layers.filter(shown).filter(enabled);
 
   arrived = function (layer) {
     if (!prog || !upload(layer)) return;
     measure();
     if (live) return wake();
-    if (--waiting > 0) return;
+    waiting = waiting.filter(function (item) { return item !== layer; });
+    if (waiting.length) return;
     live = true;
-    root.classList.add('art-live');
     canvas.classList.add('is-live');
+    if (reduced.matches) advance(0);
     draw();
-    wake();
+    if (!reduced.matches) wake();
     var rest = function () { layers.forEach(function (l) { fetchArt(l, arrived); }); };
-    if (window.requestIdleCallback) requestIdleCallback(rest, { timeout: 4000 });
-    else setTimeout(rest, 2500);
+    if (window.requestIdleCallback) requestIdleCallback(rest, { timeout: 800 });
+    else setTimeout(rest, 400);
   };
 
   function aim(e) {
-    ptr.tx = e.clientX * dpr;
-    ptr.ty = (window.innerHeight - e.clientY) * dpr;
-    if (!ptr.want) { ptr.x = ptr.tx; ptr.y = ptr.ty; }
-    ptr.want = 1;
+    if (reduced.matches) return;
+    var x = e.clientX * dpr;
+    var y = (window.innerHeight - e.clientY) * dpr;
+    if (e.type === 'pointerdown' && !e.target.closest('a, button')) {
+      ripple.x = x;
+      ripple.y = y;
+      ripple.at = clock;
+    }
+    if (e.pointerType === 'mouse') {
+      cursor.x = e.clientX;
+      cursor.y = e.clientY;
+      cursor.active = !e.target.closest(foreground);
+      ptr.tx = x;
+      ptr.ty = y;
+      if (!ptr.want) { ptr.x = x; ptr.y = y; }
+      ptr.want = 1;
+    } else {
+      ptr.want = 0;
+    }
+    wake();
+  }
+
+  function release() {
+    cursor.active = false;
+    ptr.want = 0;
     wake();
   }
 
@@ -745,22 +1052,28 @@
     layers.forEach(function (layer) { fetchArt(layer, function () {}); });
     return;
   }
+  // The canvas draws the pictures from here on, so their still copies never show.
+  root.classList.add('art-live');
   measure();
   layers.forEach(function (layer) { if (shown(layer)) fetchArt(layer, arrived); });
 
   var passive = { passive: true };
-  window.addEventListener('resize', function () { measure(); wake(); }, passive);
+  var layout = new ResizeObserver(function () { measure(); more(); wake(); });
+  document.querySelectorAll('.content').forEach(function (section) { layout.observe(section); });
   window.addEventListener('scroll', function () { measure(); wake(); }, passive);
   window.addEventListener('pointermove', aim, passive);
-  window.addEventListener('pointerdown', function (e) {
-    aim(e);
-    ripple.x = ptr.tx;
-    ripple.y = ptr.ty;
-    ripple.at = clock;
-  }, passive);
-  window.addEventListener('pointerup', function (e) { if (e.pointerType === 'touch') { ptr.want = 0; wake(); } }, passive);
-  root.addEventListener('pointerleave', function () { ptr.want = 0; wake(); }, passive);
-  reduced.addEventListener('change', wake);
+  window.addEventListener('pointerdown', aim, passive);
+  window.addEventListener('pointerup', release, passive);
+  window.addEventListener('pointercancel', release, passive);
+  window.addEventListener('blur', release);
+  root.addEventListener('pointerleave', release, passive);
+  reduced.addEventListener('change', function () {
+    // Resuming motion should never replay the shoreline intro.
+    clock = Math.max(clock, 2.1);
+    ripple.at = -100;
+    ptr.on = 0;
+    release();
+  });
   canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); prog = null; });
   canvas.addEventListener('webglcontextrestored', function () {
     if (!build()) return;
