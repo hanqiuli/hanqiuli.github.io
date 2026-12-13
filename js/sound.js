@@ -26,7 +26,8 @@
   };
 
   var ctx = null, master = null, chimes = null;
-  var on = false, timer = 0, lastChime = 0;
+  var on = !window.matchMedia('(pointer: coarse), (hover: none)').matches;
+  var timer = 0, lastChime = 0;
   var live = new Set();
 
   function impulse(seconds) {
@@ -126,24 +127,30 @@
     g.setTargetAtTime(to, t, tc);
   }
 
-  function wake(autoplay) {
+  async function wake() {
     clearTimeout(timer);
     if (document.hidden) return;
     try {
       if (!ctx) ctx = new AC();
-      if (autoplay && ctx.state !== 'running') return;
+      if (ctx.state !== 'running') {
+        try { await ctx.resume(); } catch (err) {
+          if (err.name !== 'NotAllowedError') {
+            on = false;
+            sleep();
+          }
+          return;
+        }
+      }
+      if (!on || document.hidden || ctx.state !== 'running') return;
       if (!master) build();
-      if (ctx.state === 'running') return fade(LEVEL, 1.4);
-      Promise.resolve(ctx.resume()).then(function () {
-        if (on && !document.hidden) fade(LEVEL, 1.4);
-      }, function (err) {
-        if (err.name !== 'NotAllowedError') fail(err);
-      });
-    } catch (err) { fail(err, true); }
+      fade(LEVEL, 1.4);
+      btn.setAttribute('aria-pressed', 'true');
+    } catch (err) { fail(); }
   }
 
   function sleep() {
     clearTimeout(timer);
+    btn.setAttribute('aria-pressed', 'false');
     if (!master) return;
     try { fade(0, 0.22); } catch (err) { /* suspend below still silences */ }
     timer = setTimeout(function () {
@@ -152,24 +159,19 @@
     }, 1200);
   }
 
-  function setOn(v) {
-    on = v;
-    btn.setAttribute('aria-pressed', String(v));
-  }
-
-  function fail(err, fatal) {
+  function fail() {
     clearTimeout(timer);
-    setOn(false);
-    if (ctx && fatal) {
+    on = false;
+    if (ctx) {
       try { Promise.resolve(ctx.close()).catch(function () {}); } catch (e) { /* already closed */ }
       ctx = master = chimes = null;
       live.clear();
     }
-    if (fatal) btn.hidden = true;
+    btn.hidden = true;
   }
 
   btn.addEventListener('click', function () {
-    setOn(!on);
+    on = btn.getAttribute('aria-pressed') !== 'true';
     if (on) wake(); else sleep();
   });
   // Browsers may keep the context suspended until a trusted gesture.
@@ -182,11 +184,10 @@
   document.addEventListener('keydown', unlock, true);
   document.addEventListener('click', unlock, true);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) sleep(); else if (on) wake(!master);
+    if (document.hidden) sleep(); else if (on) wake();
   });
   window.addEventListener('chime', chime);
 
-  setOn(true);
   btn.hidden = false;
-  wake(true);
+  if (on) wake();
 })();
