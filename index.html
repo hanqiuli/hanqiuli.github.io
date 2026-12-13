@@ -5,22 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hanqiu Li Cai</title>
   <meta name="description" content="Personal website of Hanqiu Li Cai">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#1c1d20">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      root.dataset.view = location.hash === '#projects' ? 'projects' : 'home';
+      var saved;
+      try { saved = localStorage.getItem('theme'); } catch (e) { /* private mode */ }
+      if (saved === 'light' || saved === 'dark') root.dataset.themeChoice = saved;
+      root.dataset.theme = root.dataset.themeChoice || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.querySelector('meta[name="color-scheme"]').content = root.dataset.theme;
+      if (root.dataset.theme === 'light') document.querySelector('meta[name="theme-color"]').content = '#e9e7e2';
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500&family=Instrument+Serif&display=swap">
   <link rel="stylesheet" href="css/style.css">
-  <script>
-    document.documentElement.dataset.view = location.hash === '#projects' ? 'projects' : 'home';
-    try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; }
-    catch (e) { document.documentElement.dataset.theme = 'dark'; }
-    if (document.documentElement.dataset.theme === 'light') {
-      document.querySelector('meta[name="color-scheme"]').content = 'light';
-      document.querySelector('meta[name="theme-color"]').content = '#e9e7e2';
-    }
-  </script>
-  <script defer src="js/theme.js"></script>
+  <script defer src="js/theme.js?v=2"></script>
   <script defer src="js/sound.js"></script>
   <script defer src="art/city.js"></script>
   <script defer src="art/me.js"></script>
