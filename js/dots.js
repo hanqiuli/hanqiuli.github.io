@@ -71,6 +71,8 @@
   // Gives the layer's image its picture, fetching the script that holds it when needed.
   function fetchArt(layer, done) {
     if (layer.asked || !enabled(layer)) return;
+    // Without WebGL, CSS supplies day art. Load night pictures only for the visible view.
+    if (!gl && layer.img.dataset.src && (root.dataset.theme === 'light' || !shown(layer))) return;
     layer.asked = true;
     function have() {
       var img = layer.img;
@@ -139,6 +141,7 @@
     shift.goal = goal;
     shift.at = performance.now() / 1000;
     root.classList.toggle('shifting', shift.from !== goal);
+    if (!gl && !goal) layers.forEach(function (layer) { fetchArt(layer, arrived); });
     wake();
     wakeSky();
   });
