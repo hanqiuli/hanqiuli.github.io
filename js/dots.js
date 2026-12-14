@@ -5,18 +5,35 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   var store = window.ART = window.ART || {};
 
+  var cleanUrls = location.protocol !== 'file:';
+
+  function viewForUrl() {
+    var p = location.pathname;
+    return (location.hash === '#projects' || /^\/projects(?:\/|\.html)?$/i.test(p) || /\/projects\.html$/i.test(p))
+      ? 'projects' : 'home';
+  }
+
   function current() {
-    // Strip the empty fragment from the Back link and older bookmarks without reloading.
-    if (!location.hash && location.href.endsWith('#')) {
-      history.replaceState(history.state, '', location.href.slice(0, -1));
+    var next = viewForUrl();
+    if (cleanUrls) {
+      var target = next === 'projects' ? '/projects' : '/';
+      if (location.pathname !== target || location.href.indexOf('#') >= 0) {
+        try { history.replaceState(history.state, '', target + location.search); } catch (e) { /* sandbox */ }
+      }
+    } else if (!location.hash && location.href.endsWith('#')) {
+      try { history.replaceState(history.state, '', location.href.slice(0, -1)); } catch (e) { /* file origin */ }
     }
-    return location.hash === '#projects' ? 'projects' : 'home';
+    return next;
   }
 
   function retitle() {
     var section = document.querySelector('.view-' + view);
     if (section && section.dataset.title) document.title = section.dataset.title;
   }
+
+  document.querySelectorAll('a[data-email]').forEach(function (a) {
+    a.href = 'mailto:' + a.dataset.email.replace('|', '@');
+  });
 
   var view = current();
   var portraitAt = -10;
@@ -181,6 +198,31 @@
     layers.forEach(function (layer) { if (shown(layer)) fetchArt(layer, arrived); });
     wake();
   }
+  function navigate(targetView) {
+    if (cleanUrls) {
+      var target = targetView === 'projects' ? '/projects' : '/';
+      if (location.pathname !== target || location.href.indexOf('#') >= 0) {
+        history.pushState(null, '', target + location.search);
+      }
+    } else if (targetView === 'projects') {
+      if (location.hash !== '#projects') location.hash = '#projects';
+    } else if (/\/projects\.html$/i.test(location.pathname)) {
+      location.href = 'index.html';
+      return;
+    } else if (location.href.indexOf('#') >= 0) {
+      try { history.pushState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    }
+    route();
+  }
+
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = e.target.closest && e.target.closest('a[data-nav]');
+    if (!link) return;
+    e.preventDefault();
+    navigate(link.dataset.nav === 'projects' ? 'projects' : 'home');
+  });
+  window.addEventListener('popstate', route);
   window.addEventListener('hashchange', route);
 
   // The project list has no scrollbar, so it is marked while more of it lies below.

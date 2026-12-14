@@ -1,12 +1,164 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-view="home">
 <head>
   <meta charset="UTF-8">
-  <title>Projects - Hanqiu Li Cai</title>
-  <meta http-equiv="refresh" content="0; url=index.html#projects">
-  <script>location.replace('index.html#projects');</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hanqiu Li Cai</title>
+  <meta name="description" content="Personal website of Hanqiu Li Cai">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1c1d20">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var p = location.pathname;
+      var projects = location.hash === '#projects' || /^\/projects(?:\/|\.html)?$/i.test(p) || /\/projects\.html$/i.test(p);
+      root.dataset.view = projects ? 'projects' : 'home';
+      if (projects) document.title = 'Projects - Hanqiu Li Cai';
+      if (location.protocol !== 'file:') {
+        var target = projects ? '/projects' : '/';
+        if (p !== target || location.href.indexOf('#') >= 0) {
+          try { history.replaceState(history.state, '', target + location.search); } catch (e) { /* sandbox */ }
+        }
+      }
+      var saved;
+      try { saved = localStorage.getItem('theme'); } catch (e) { /* private mode */ }
+      var system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      root.dataset.theme = saved === 'light' || saved === 'dark' ? saved : system;
+      document.querySelector('meta[name="color-scheme"]').content = root.dataset.theme;
+      if (root.dataset.theme === 'light') document.querySelector('meta[name="theme-color"]').content = '#e9e7e2';
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500&family=Instrument+Serif&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/theme.js?v=3"></script>
+  <script defer src="js/sound.js"></script>
+  <script defer src="art/city.js"></script>
+  <script defer src="art/me.js"></script>
+  <script defer src="art/ink.js"></script>
+  <script defer src="js/dots.js?v=5"></script>
 </head>
 <body>
-<a href="index.html#projects">Projects</a>
+<canvas id="cosmos" aria-hidden="true"></canvas>
+<canvas class="sky" aria-hidden="true"></canvas>
+<main>
+<section class="view view-home" data-title="Hanqiu Li Cai">
+  <div class="content">
+    <button class="portrait" type="button" aria-label="Turn Hanqiu’s portrait into a constellation">
+      <img class="art art-me" data-art="me" data-view="home" alt="Portrait of Hanqiu Li Cai">
+    </button>
+    <h1>Hanqiu Li Cai</h1>
+    <div class="bio">
+      <p>
+        I'm a final-year MSc student in Robotics, Systems and Control at ETH Zürich,
+        currently a Visiting Student Researcher at the <a href="https://stanfordasl.github.io/">Autonomous Systems Lab</a> at Stanford.
+        Previously, I was a research intern at <a href="https://speridlabs.com/">Speridlabs</a>, and before that a 3D Vision &amp; ML Engineer
+        at <a href="https://fdcl.nl">Fiducial</a>, developing software for drone autonomy.
+      </p>
+      <p>
+        I am mainly interested in scalable methods for multimodal generation and understanding.
+        I have also worked on RL policies for low-level robotic control, and edge inference optimization for perception models.
+      </p>
+    </div>
+    <nav class="nav" aria-label="Projects and contact">
+      <a href="/projects" data-nav="projects">Projects <span aria-hidden="true">→</span></a>
+      <div class="social">
+        <a href="https://github.com/hanqiuli" class="social-link" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        </a>
+        <a href="https://www.linkedin.com/in/hanqiu-li-cai/" class="social-link" aria-label="LinkedIn">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+        </a>
+        <a href="https://x.com/hanqiulicai" class="social-link" aria-label="X">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.259 5.63L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/></svg>
+        </a>
+        <a href="cv/Hanqiu_Li_Cai.pdf" class="social-link" aria-label="CV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </a>
+        <a data-email="hanqiulicai|gmail.com" class="social-link" aria-label="Email" title="hanqiulicai [at] gmail [dot] com">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>
+        </a>
+      </div>
+    </nav>
+  </div>
+</section>
+
+<section class="view view-projects" data-title="Projects - Hanqiu Li Cai">
+  <div class="content">
+    <h1>Projects</h1>
+
+    <div class="projects">
+      <div class="project">
+        <h2>Iris-3B</h2>
+        <p>A 3B-parameter text-to-image model that generates directly in pixel space, with no VAE. Built at <a href="https://speridlabs.com/">Speridlabs</a>, where I owned the model end-to-end: ablations, pre-training and post-training.</p>
+        <div class="links small">
+          <a href="https://speridlabs.com/research/iris">project page</a>
+          <a href="https://arxiv.org/abs/2610.09450">paper</a>
+          <a href="https://github.com/speridlabs/iris-3b">github</a>
+          <a href="https://huggingface.co/speridlabs/iris-3b">huggingface</a>
+        </div>
+      </div>
+
+      <div class="project">
+        <h2>OpenCubeDiff</h2>
+        <p>Open-source implementation of <a href="https://cubediff.github.io/">CubeDiff</a> for 360° panorama generation using Stable Diffusion as a backbone.</p>
+        <div class="links small">
+          <a href="https://github.com/Juan5713/OpenCubeDiff">github</a>
+          <a href="https://huggingface.co/collections/hlicai/opencubediff">huggingface</a>
+        </div>
+      </div>
+
+      <div class="project">
+        <h2>OpenMaskXR</h2>
+        <p>XR visualization app for <a href="https://openmask3d.github.io/">OpenMask3D</a>, a class-agnostic 3D segmentation pipeline. I worked mainly on the backend, from pre-processing to inference and interfacing with the XR app.</p>
+        <div class="links small">
+          <a href="https://github.com/AlexLike/OpenMaskXR">github</a>
+          <a href="https://www.youtube.com/watch?v=rDraLkbDRW0">demo</a>
+        </div>
+      </div>
+    </div>
+
+    <p class="back"><a href="/" data-nav="home"><span aria-hidden="true">←</span> Back</a></p>
+  </div>
+</section>
+</main>
+
+<div class="scene">
+  <img class="art art-head" data-art="head" data-src="art/head.js" data-view="home" data-spin="0.42,0.317,0.17,0.65,42,0.02" alt="">
+  <div class="horizon">
+    <img class="art art-city" data-art="city" data-view="home" data-origin="0.5,0.77" data-late="0.346,0.616,0.05,0.06" data-stars="0.008" alt="">
+    <button class="moon" aria-label="Wish on the moon" type="button"></button>
+  </div>
+  <img class="art art-hand" data-art="hand" data-src="art/hand.js" data-view="projects" data-spin="0.663,0.357,0.125,1,0,0.02,0.3,0.45,0.14" alt="">
+  <img class="art art-rover" data-art="rover" data-src="art/rover.js" data-view="projects" data-origin="0.515,0.74" data-stars="0.008" alt="">
+</div>
+
+<button id="sound" type="button" hidden aria-pressed="false" aria-label="Sound">
+  <span class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  <span class="sound-label" aria-hidden="true">sound</span>
+</button>
+
+<button id="theme" type="button" aria-pressed="false" aria-label="Light mode">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+    <mask id="theme-bite" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">
+      <rect x="-2" y="-2" width="28" height="28" fill="#fff"/>
+      <circle class="bite" cx="15.1" cy="9.6" r="6.9" fill="#000"/>
+    </mask>
+    <circle class="ray" style="--k:0" cx="12" cy="12" r="1.15"/>
+    <circle class="ray star" style="--k:1" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:2" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:3" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:4" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:5" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:6" cx="12" cy="12" r="1.15"/>
+    <circle class="ray" style="--k:7" cx="12" cy="12" r="1.15"/>
+    <g mask="url(#theme-bite)"><circle class="disc" cx="12" cy="12" r="7.5"/></g>
+  </svg>
+</button>
+
 </body>
 </html>
