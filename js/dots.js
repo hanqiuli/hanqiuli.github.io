@@ -184,7 +184,7 @@
     var before = figures.filter(shown);
     view = next;
     chime(view);
-    portraitAt = wishAt = skyAt = -10;
+    portraitAt = wishAt = -10;
     var after = figures.filter(shown);
     pair(before.filter(function (l) { return after.indexOf(l) < 0; }),
       after.filter(function (l) { return before.indexOf(l) < 0; }));
@@ -239,15 +239,16 @@
   var pen = sky.getContext('2d');
   var portrait = document.querySelector('.portrait');
   var moon = document.querySelector('.moon');
-  var cursor = { x: -500, y: -500, active: false };
   var foreground = 'button, a, h1, .bio, .project, .social';
-  var wishAt = -10, skyAt = -10, nextMeteor = 6, meteors = [];
+  var wishAt = -10, nextMeteor = 6, meteors = [];
   var stars = Array.from({ length: 240 }, function () {
-    return { x: Math.random(), y: Math.random(), depth: Math.random(), phase: Math.random() * 6.28, light: 0 };
+    return { x: Math.random(), y: Math.random(), depth: Math.random(), phase: Math.random() * 6.28 };
   });
-  // By day the pen draws in ink on paper: graphite for the sky, warm inks for the sun.
+  // By day the pen draws in ink on paper; by night it stipples cosmic nebula wisps.
   var GRAPHITE = '#262a36', RUST = '#b4532a', GOLD = '#8a6410';
-  var flocks = [], clouds = [], puffs = [], cut = '', lastDrift = 0;
+  var NEBULA_BLUE = '#8faae0', NEBULA_SLATE = '#a8b7dc', STARLIGHT = '#e8d5b0';
+  var NEBULA_COLORS = [NEBULA_BLUE, NEBULA_SLATE, STARLIGHT];
+  var flocks = [], clouds = [], wisps = [], puffs = [], cut = '', lastDrift = 0;
   var sun = { x: 0, y: 0, r: 0, up: 0, held: 0, tries: 0 };
 
   function dot(x, y, size, opacity, color) {
@@ -400,7 +401,7 @@
     return { w: width, h: base + 6, dots: dots };
   }
 
-  // Prints a cloud once, in three sheets of dots that can be laid down one after another.
+  // Prints a day cloud once, in three sheets of dots that can be laid down one after another.
   function press(form, scale) {
     var sheets = [0, 1, 2].map(function () {
       var sheet = document.createElement('canvas');
@@ -416,8 +417,101 @@
     return sheets.map(function (ink) { return ink.canvas; });
   }
 
-  // The clouds' forms and widths, widest first. A phone shows two of them, a wide screen all five.
+  // Night's wisps are sheer cosmic stardust ribbons: an elongated curving filament with a faint
+  // braided tendril, tapered to dust at both ends and edges, with sparse pinpoint stars along the spine.
+  function nebula(width, seed) {
+    var rnd = dice(seed), tall = width * (0.23 + 0.065 * rnd()), h = Math.ceil(tall);
+    var tilt = (rnd() - 0.5) * 0.42 * tall;
+    var waves = 1.15 + 0.75 * rnd(), phase = rnd() * 6.28;
+    var amp1 = tall * (0.16 + 0.08 * rnd()), amp2 = tall * (0.04 + 0.04 * rnd()), phase2 = rnd() * 6.28;
+    function rawSpine(u) {
+      return tilt * (u - 0.5)
+        + amp1 * Math.sin(u * Math.PI * waves + phase)
+        + amp2 * Math.sin(u * Math.PI * (waves * 1.9 + 0.6) + phase2);
+    }
+    var lo = Infinity, hi = -Infinity;
+    for (var i = 0; i <= 24; i++) {
+      var sy = rawSpine(i / 24);
+      if (sy < lo) lo = sy;
+      if (sy > hi) hi = sy;
+    }
+    var span = Math.max(1, hi - lo), mid = (lo + hi) * 0.5, scaleY = Math.min(1, 0.46 * tall / span);
+    function spine(u) {
+      return tall * 0.5 + (rawSpine(u) - mid) * scaleY;
+    }
+    var forkSign = rnd() < 0.5 ? 1 : -1, forkAt = 0.28 + 0.44 * rnd();
+    var forkLift = tall * (0.15 + 0.09 * rnd()) * forkSign, forkSpan = 0.24 + 0.16 * rnd();
+    function branch(u) {
+      return spine(u) + forkLift * Math.exp(-Math.pow((u - forkAt) / forkSpan, 2)) * Math.sin(Math.PI * u);
+    }
+    var skew = 0.72 + 0.56 * rnd(), grainX = width * 0.17, grainY = tall * 0.36;
+    var step = 1.45, across = Math.ceil(width / step), rows = Math.ceil(h / step), dots = [];
+    for (var n = across * rows - 1; n >= 0; n--) {
+      var gx = n % across, gy = Math.floor(n / across);
+      var x = (gx + rnd()) * step, y = (gy + rnd()) * step;
+      var turn = (gx * 0.7548777 + gy * 0.5698403) % 1, pick = rnd(), glintRoll = rnd();
+      var edgeX = Math.min(1, x / (0.06 * width), (width - x) / (0.06 * width));
+      var edgeY = Math.min(1, y / (0.12 * tall), (tall - y) / (0.12 * tall));
+      if (edgeX <= 0 || edgeY <= 0) continue;
+      edgeX = edgeX * edgeX * (3 - 2 * edgeX);
+      edgeY = edgeY * edgeY * (3 - 2 * edgeY);
+      var wx = x + width * 0.05 * (haze(x / grainX, y / grainY, seed) - 0.5);
+      var wy = y + tall * 0.22 * (haze(x / grainX + 8.3, y / grainY + 3.7, seed + 5) - 0.5);
+      var u = Math.max(0, Math.min(1, wx / width));
+      var along = Math.pow(Math.sin(Math.PI * Math.pow(u, skew)), 1.3);
+      if (along <= 0.01) continue;
+      var cy1 = spine(u), cy2 = branch(u);
+      var pinch = 0.65 + 0.65 * haze(u * 3.6, 0.7, seed + 13);
+      var hw1 = tall * (0.085 + 0.045 * along) * pinch, hw2 = hw1 * 0.62;
+      var d1 = Math.abs(wy - cy1), d2 = Math.abs(wy - cy2);
+      var core = Math.max(Math.exp(-Math.pow(d1 / hw1, 2)), 0.72 * Math.exp(-Math.pow(d2 / hw2, 2)));
+      var halo = Math.max(Math.exp(-Math.pow(d1 / (hw1 * 2.45), 2)), 0.62 * Math.exp(-Math.pow(d2 / (hw2 * 2.2), 2)));
+      if (halo < 0.04) continue;
+      var streak = haze(wx / (width * 0.085), (wy - cy1) / (tall * 0.13), seed + 23);
+      var density = edgeX * edgeY * along * Math.min(0.62, 0.48 * core * (0.45 + 0.95 * streak * streak) + 0.12 * halo);
+      if (turn < density) {
+        var spark = core > 0.52 && glintRoll < 0.042 * core;
+        var tone = spark ? (glintRoll < 0.024 * core ? 2 : 1)
+          : core > 0.35 && pick < 0.16 * core ? 2
+          : pick < 0.42 ? 1 : 0;
+        var size = spark ? 1.3 + 0.3 * rnd() : 0.9 + 0.22 * core;
+        dots.push({ x: x, y: y, rank: turn / density, tone: tone, size: size, spark: spark, core: core });
+      }
+    }
+    return { w: width, h: h, dots: dots };
+  }
+
+  // Prints a nebula wisp once across three progressive reveal sheets of fine stardust.
+  function pressNebula(form, scale) {
+    var sheets = [0, 1, 2].map(function () {
+      var sheet = document.createElement('canvas');
+      sheet.width = Math.ceil(form.w * scale);
+      sheet.height = Math.ceil(form.h * scale);
+      return sheet.getContext('2d');
+    });
+    form.dots.forEach(function (d) {
+      var ink = sheets[Math.floor(d.rank * 3)], x = d.x * scale, y = d.y * scale, s = d.size * scale;
+      ink.fillStyle = NEBULA_COLORS[d.tone];
+      if (d.spark) {
+        ink.globalAlpha = 0.28;
+        ink.beginPath();
+        ink.arc(x, y, 1.15 * s, 0, 2 * Math.PI);
+        ink.fill();
+        ink.globalAlpha = 1;
+        ink.beginPath();
+        ink.arc(x, y, 0.52 * s, 0, 2 * Math.PI);
+        ink.fill();
+      } else {
+        ink.globalAlpha = 0.55 + 0.45 * d.core;
+        ink.fillRect(x, y, s, s);
+      }
+    });
+    return sheets.map(function (ink) { return ink.canvas; });
+  }
+
+  // The clouds' and wisps' forms and widths, widest first. A phone shows two, a wide screen all five.
   var CLOUDS = [[21, 0.27], [16, 0.2], [14, 0.16], [35, 0.125], [5, 0.1]];
+  var WISPS = [[31, 0.29], [19, 0.23], [47, 0.18], [13, 0.145], [59, 0.115]];
 
   // Everything a cloud keeps off: the text, the buttons and the ink of the pictures in view.
   function taken(text, top) {
@@ -447,72 +541,156 @@
     return Math.max(0, open);
   }
 
-  // Keeps the day's clouds. Each is printed once, forms in open sky and drifts with the wind.
-  // One that comes too near the text or a picture thins away and forms again elsewhere.
+  // Keeps day's clouds and night's nebula wisps. Each is printed once, forms in open sky and
+  // drifts gently; one that comes too near text or a picture thins away and forms elsewhere.
   function drift(now, still, w, h, scale, text, top) {
     var unit = Math.max(620, Math.min(w, 1700)), count = w < 700 ? 2 : w < 1100 ? 3 : w < 1500 ? 4 : 5;
     var key = [count, Math.round(unit / 60), scale].join();
-    if (key !== cut) clouds = [];
-    cut = key;
-    for (var made = 0; clouds.length < count && (still || !made); made++) {
-      var kind = CLOUDS[clouds.length], form = billow(kind[1] * unit, kind[0]);
-      clouds.push({ sheets: press(form, scale), w: form.w, h: form.h, x: 0, y: 0, vis: 0, set: false, speed: 1.2 + 10 * kind[1] });
+    if (key !== cut) {
+      clouds = [];
+      wisps = [];
+      cut = key;
     }
     var placed = layers.every(function (l) { return !shown(l) || !enabled(l) || l.img.getBoundingClientRect().height; });
     var boxes = taken(text, top), clear = 0.03 * unit;
     var step = still ? 0 : Math.min(0.1, now - lastDrift);
     lastDrift = now;
-    clouds.forEach(function (c) {
-      for (var tries = 0; !c.set && placed && tries < 16; tries++) {
-        var x = Math.random() * (w - 0.5 * c.w) - 0.25 * c.w, y = h * 0.025 + Math.random() * Math.max(0, h * 0.44 - c.h);
-        var others = clouds.filter(function (o) { return o.set; }).map(function (o) {
-          return { left: o.x + 0.2 * o.w, right: o.x + 0.8 * o.w, top: o.y + 0.3 * o.h, bottom: o.y + 0.8 * o.h };
-        });
-        if (room(c, x, y, boxes.concat(others), clear) < 1) continue;
-        c.x = x;
-        c.y = y;
-        c.set = true;
+    var d = daylight();
+    if (d > 0 || clouds.some(function (c) { return c.vis > 0.01; })) {
+      for (var made = 0; clouds.length < count && (still || !made); made++) {
+        var kind = CLOUDS[clouds.length], form = billow(kind[1] * unit, kind[0]);
+        clouds.push({ sheets: press(form, scale), w: form.w, h: form.h, x: 0, y: 0, vis: 0, set: false, speed: 1.2 + 10 * kind[1] });
       }
-      if (!c.set) return;
-      c.x += c.speed * step;
-      if (c.x > w + 20) c.x = -c.w - 20;
-      var open = room(c, c.x, c.y, boxes, clear), goal = open * lit(c.x + c.w / 2, c.y + 0.6 * c.h);
-      c.vis = still ? goal : c.vis + (goal - c.vis) * 0.1;
-      if (!open && c.vis < 0.01) c.set = false;
-      c.sheets.forEach(function (sheet, k) {
-        pen.globalAlpha = 0.5 * Math.max(0, Math.min(1, 3 * c.vis - k));
-        if (pen.globalAlpha > 0) pen.drawImage(sheet, c.x, c.y, sheet.width / scale, sheet.height / scale);
+      clouds.forEach(function (c) {
+        for (var tries = 0; !c.set && placed && tries < 16; tries++) {
+          var x = Math.random() * (w - 0.5 * c.w) - 0.25 * c.w, y = h * 0.025 + Math.random() * Math.max(0, h * 0.44 - c.h);
+          var others = clouds.filter(function (o) { return o.set; }).map(function (o) {
+            return { left: o.x + 0.2 * o.w, right: o.x + 0.8 * o.w, top: o.y + 0.3 * o.h, bottom: o.y + 0.8 * o.h };
+          });
+          if (room(c, x, y, boxes.concat(others), clear) < 1) continue;
+          c.x = x;
+          c.y = y;
+          c.set = true;
+        }
+        if (!c.set) return;
+        c.x += c.speed * step;
+        if (c.x > w + 20) c.x = -c.w - 20;
+        var open = room(c, c.x, c.y, boxes, clear), goal = open * lit(c.x + c.w / 2, c.y + 0.6 * c.h);
+        c.vis = still ? goal : c.vis + (goal - c.vis) * 0.1;
+        if (!open && c.vis < 0.01) c.set = false;
+        c.sheets.forEach(function (sheet, k) {
+          pen.globalAlpha = 0.5 * Math.max(0, Math.min(1, 3 * c.vis - k));
+          if (pen.globalAlpha > 0) pen.drawImage(sheet, c.x, c.y, sheet.width / scale, sheet.height / scale);
+        });
       });
-    });
+    }
+    if (d < 1 || wisps.some(function (n) { return n.vis > 0.01; })) {
+      for (var built = 0; wisps.length < count && (still || !built); built++) {
+        var spec = WISPS[wisps.length], ribbon = nebula(spec[1] * unit, spec[0]);
+        wisps.push({ sheets: pressNebula(ribbon, scale), w: ribbon.w, h: ribbon.h, x: 0, y: 0, vis: 0, set: false, speed: 0.8 + 6 * spec[1] });
+      }
+      wisps.forEach(function (n) {
+        for (var tries = 0; !n.set && placed && tries < 24; tries++) {
+          var x = Math.random() * (w - 0.5 * n.w) - 0.25 * n.w, y = h * 0.03 + Math.random() * Math.max(0, h * 0.5 - n.h);
+          var others = wisps.filter(function (o) { return o.set; }).map(function (o) {
+            return { left: o.x + 0.1 * o.w, right: o.x + 0.9 * o.w, top: o.y + 0.15 * o.h, bottom: o.y + 0.85 * o.h };
+          });
+          if (room(n, x, y, boxes.concat(others), clear) < 1) continue;
+          n.x = x;
+          n.y = y;
+          n.set = true;
+        }
+        if (!n.set) return;
+        n.x += n.speed * step;
+        if (n.x > w + 20) n.x = -n.w - 20;
+        var open = room(n, n.x, n.y, boxes, clear);
+        var day = lit(n.x + n.w / 2, n.y + 0.5 * n.h);
+        var goal = open * (1 - day);
+        n.vis = still ? goal : n.vis + (goal - n.vis) * 0.1;
+        if (!open && n.vis < 0.01) n.set = false;
+        if (day >= 0.995) return;
+        n.sheets.forEach(function (sheet, k) {
+          var layer = Math.max(0, Math.min(1, 3 * n.vis - k));
+          if (layer <= 0) return;
+          pen.globalAlpha = 0.42 * layer * (1 - day);
+          pen.drawImage(sheet, n.x, n.y, sheet.width / scale, sheet.height / scale);
+        });
+      });
+    }
     pen.globalAlpha = 1;
     return placed;
   }
 
-  // A click in the day sky: loose dots drawn together into a small cloud, which holds for a
-  // moment, then drifts off and thins.
+  // A click in open sky: by day loose dots gather into a small cloud; by night stardust spirals
+  // into a sheer nebula wisp, shimmers briefly, then drifts apart and fades.
   function puff(x, y, now) {
-    var form = billow(150 + 40 * Math.random(), CLOUDS[puffs.length % 3 + 2][0]);
-    form.dots.forEach(function (d) {
-      var a = 6.28 * Math.random(), far = 26 + 90 * Math.random();
-      d.dx = far * Math.cos(a);
-      d.dy = 0.7 * far * Math.sin(a);
-    });
-    puffs.push({ form: form, x: x - 0.5 * form.w, y: y - 0.68 * form.h, at: now });
+    if (lit(x, y) > 0.5) {
+      var form = billow(150 + 40 * Math.random(), CLOUDS[puffs.length % 3 + 2][0]);
+      form.dots.forEach(function (d) {
+        var a = 6.28 * Math.random(), far = 26 + 90 * Math.random();
+        d.dx = far * Math.cos(a);
+        d.dy = 0.7 * far * Math.sin(a);
+      });
+      puffs.push({ form: form, x: x - 0.5 * form.w, y: y - 0.68 * form.h, at: now, night: false });
+    } else {
+      var seed = WISPS[puffs.length % WISPS.length][0] + Math.floor(Math.random() * 97);
+      var wisp = nebula(160 + 45 * Math.random(), seed);
+      wisp.dots.forEach(function (d) {
+        var a = 6.28 * Math.random(), far = 22 + 78 * Math.random();
+        d.dx = far * Math.cos(a);
+        d.dy = 0.55 * far * Math.sin(a);
+        d.phase = 6.28 * Math.random();
+      });
+      puffs.push({ form: wisp, x: x - 0.5 * wisp.w, y: y - 0.5 * wisp.h, at: now, night: true });
+    }
     if (puffs.length > 3) puffs.shift();
   }
 
   function vapour(p, now, still) {
     var t = still ? 1.4 : now - p.at;
     if (now - p.at > (still ? 1.6 : 5.2)) return false;
-    var day = lit(p.x + 0.5 * p.form.w, p.y + 0.6 * p.form.h), gone = Math.max(0, (t - 2.6) / 2.6);
-    var away = 14 * Math.pow(Math.max(0, t - 2.2), 1.5);
+    if (!p.night) {
+      var day = lit(p.x + 0.5 * p.form.w, p.y + 0.6 * p.form.h), gone = Math.max(0, (t - 2.6) / 2.6);
+      var away = 14 * Math.pow(Math.max(0, t - 2.2), 1.5);
+      p.form.dots.forEach(function (d) {
+        var come = Math.min(1, (t - 0.4 * d.rank) / 0.9);
+        if (come <= 0 || d.rank > 1 - gone) return;
+        var loose = Math.pow(1 - come, 3), c = Math.cos(1.3 * loose), s = Math.sin(1.3 * loose);
+        pen.globalAlpha = 0.58 * Math.min(1, 2.5 * come, 6 * (1 - gone - d.rank)) * day;
+        pen.fillStyle = d.warm ? RUST : GRAPHITE;
+        pen.fillRect(p.x + d.x + away + loose * (c * d.dx - s * d.dy), p.y + d.y - 0.2 * away + loose * (s * d.dx + c * d.dy), 1.15, 1.15);
+      });
+      return true;
+    }
+    var night = 1 - lit(p.x + 0.5 * p.form.w, p.y + 0.5 * p.form.h);
+    if (night <= 0.005) return true;
+    var gone = Math.max(0, (t - 2.6) / 2.6);
+    var disperse = Math.pow(Math.max(0, t - 2.3), 1.45);
+    var driftX = 8 * disperse;
     p.form.dots.forEach(function (d) {
-      var come = Math.min(1, (t - 0.4 * d.rank) / 0.9);
+      var come = Math.min(1, (t - 0.35 * d.rank) / 0.85);
       if (come <= 0 || d.rank > 1 - gone) return;
-      var loose = Math.pow(1 - come, 3), c = Math.cos(1.3 * loose), s = Math.sin(1.3 * loose);
-      pen.globalAlpha = 0.58 * Math.min(1, 2.5 * come, 6 * (1 - gone - d.rank)) * day;
-      pen.fillStyle = d.warm ? RUST : GRAPHITE;
-      pen.fillRect(p.x + d.x + away + loose * (c * d.dx - s * d.dy), p.y + d.y - 0.2 * away + loose * (s * d.dx + c * d.dy), 1.15, 1.15);
+      var loose = Math.pow(1 - come, 3), spin = 1.8 * loose;
+      var c = Math.cos(spin), s = Math.sin(spin);
+      var out = 0.16 * disperse;
+      var px = p.x + d.x + driftX + loose * (c * d.dx - s * d.dy) + out * d.dx;
+      var py = p.y + d.y - 0.15 * driftX + loose * (s * d.dx + c * d.dy) + out * d.dy;
+      var shimmer = still ? 1 : 0.78 + 0.22 * Math.sin(t * 4.5 + d.phase);
+      var alpha = Math.min(1, 2.4 * come, 5.5 * (1 - gone - d.rank)) * (0.55 + 0.45 * d.core) * shimmer * night;
+      pen.fillStyle = NEBULA_COLORS[d.tone];
+      if (d.spark) {
+        pen.globalAlpha = 0.2 * alpha;
+        pen.beginPath();
+        pen.arc(px, py, 1.15 * d.size, 0, 2 * Math.PI);
+        pen.fill();
+        pen.globalAlpha = 0.68 * alpha;
+        pen.beginPath();
+        pen.arc(px, py, 0.52 * d.size, 0, 2 * Math.PI);
+        pen.fill();
+      } else {
+        pen.globalAlpha = 0.56 * alpha;
+        pen.fillRect(px, py, d.size, d.size);
+      }
     });
     return true;
   }
@@ -717,42 +895,24 @@
     var text = document.querySelector('.view-' + root.dataset.view + ' .content').getBoundingClientRect();
     var top = root.dataset.view === 'home' ? document.querySelector('.view-home h1').getBoundingClientRect().top : text.top;
     var ready = shine(now, still, wish) || view !== 'home';
-    if (daylight() > 0 || clouds.some(function (c) { return c.vis > 0.01; })) ready = drift(now, still, w, h, scale, text, top) && ready;
+    ready = drift(now, still, w, h, scale, text, top) && ready;
     puffs = puffs.filter(function (p) { return vapour(p, now, still); });
     pen.globalAlpha = 1;
-    // A still day sky is drawn again once its pictures have been placed.
+    // A still sky is drawn again once its pictures have been placed.
     if (ready) sun.tries = 0;
-    else if (still && daylight() > 0 && sun.tries++ < 30) setTimeout(wakeSky, 200);
-    var close = [], count = Math.min(stars.length, Math.ceil(w * h / 5300));
-    var pulse = !still && now - skyAt < 1.6;
+    else if (still && sun.tries++ < 30) setTimeout(wakeSky, 200);
+    var count = Math.min(stars.length, Math.ceil(w * h / 5300));
     for (var i = 0; i < count; i++) {
       var star = stars[i];
       var x = w * star.x, y = h * star.y;
-      var dist = Math.hypot(x - cursor.x, y - cursor.y);
       // Daylight hides the stars.
       var day = lit(x, y);
-      var bright = (cursor.active && dist < 116) || (pulse && dist < 155);
-      star.light += ((bright ? 1 : 0) - star.light) * 0.15;
-      var near = still ? 0 : star.light;
-      x += (cursor.x - x) * near * 0.16 * star.depth;
-      y += (cursor.y - y) * near * 0.16 * star.depth;
+      if (day >= 1) continue;
       var quiet = x > text.left - 8 && x < text.right + 8 && y > top && y < text.bottom;
       var twinkle = 0.5 + 0.5 * Math.sin((still ? 0 : now) * (0.65 + star.depth) + star.phase);
-      var opacity = (0.11 + twinkle * 0.4 * star.depth + near * 0.4) * (quiet ? 0.16 : 1);
+      var opacity = (0.11 + twinkle * 0.4 * star.depth) * (quiet ? 0.16 : 1);
       var accent = still && !quiet && star.depth > 0.90 && twinkle > 0.68;
-      if (day < 1) point(x, y, accent ? 1.65 : 0.45 + star.depth * 0.58 + near * 0.5, opacity * (1 - day));
-      if (!quiet && near > 0.12 && dist < 160 && close.length < 6) close.push({ x: x, y: y, light: near });
-    }
-    if (close.length > 1) {
-      close.sort(function (a, b) { return a.x - b.x; });
-      connect(close, close[0].light * 0.7);
-    }
-    if ((pulse && close.length < 3) || (still && now - skyAt < 1.6)) {
-      var spread = still ? 1 : Math.min(1, (now - skyAt) * 3);
-      var points = [[-66, 10], [-36, -21], [0, 0], [24, -31], [52, -17]];
-      connect(points.map(function (p) {
-        return { x: cursor.x + p[0] * spread, y: cursor.y + p[1] * spread };
-      }), still ? 1 : Math.sin(Math.max(0, now - skyAt) * Math.PI / 1.6));
+      point(x, y, accent ? 1.65 : 0.45 + star.depth * 0.58, opacity * (1 - day));
     }
     if (age < 1.9 && view === 'home') {
       var r = portrait.getBoundingClientRect();
@@ -834,10 +994,7 @@
   nameActions();
   window.addEventListener('click', function (e) {
     if (e.target.closest(foreground) || !getSelection().isCollapsed) return;
-    cursor.x = e.clientX;
-    cursor.y = e.clientY;
-    skyAt = performance.now() / 1000;
-    if (lit(cursor.x, cursor.y) > 0.5) puff(cursor.x, cursor.y, skyAt);
+    puff(e.clientX, e.clientY, performance.now() / 1000);
     chime('sky');
     revealSky(1600);
   });
@@ -854,8 +1011,7 @@
     meteors = [];
     flocks = [];
     puffs = [];
-    portraitAt = wishAt = skyAt = -10;
-    stars.forEach(function (star) { star.light = 0; });
+    portraitAt = wishAt = -10;
     wakeSky();
   });
   wakeSky();
@@ -1923,9 +2079,6 @@
       ripple.at = clock;
     }
     if (e.pointerType === 'mouse') {
-      cursor.x = e.clientX;
-      cursor.y = e.clientY;
-      cursor.active = !e.target.closest(foreground);
       ptr.tx = x;
       ptr.ty = y;
       if (!ptr.want) { ptr.x = x; ptr.y = y; }
@@ -1937,7 +2090,6 @@
   }
 
   function release() {
-    cursor.active = false;
     ptr.want = 0;
     wake();
   }
