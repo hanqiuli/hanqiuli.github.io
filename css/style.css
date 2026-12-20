@@ -60,6 +60,7 @@ body {
 }
 
 ::selection { background: var(--select); }
+::target-text { background: transparent; color: inherit; }
 
 :focus-visible {
   outline: 1.5px solid var(--gold);

@@ -1,27 +1,113 @@
 <!DOCTYPE html>
-<html lang="en" data-view="home">
+<html lang="en" data-view="projects">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hanqiu Li Cai</title>
-  <meta name="description" content="Personal website of Hanqiu Li Cai">
+  <title>Iris-3B, Diffusion Models and 3D Vision | Hanqiu Li Cai</title>
+  <meta name="description" content="Selected projects by Hanqiu Li Cai: Iris-3B pixel-space diffusion model at Speridlabs, OpenCubeDiff 360° Stable Diffusion panoramas, and OpenMaskXR 3D segmentation.">
+  <link rel="canonical" href="https://hanqiu.li/projects">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hanqiu Li Cai">
+  <meta property="og:title" content="Iris-3B, Diffusion Models and 3D Vision | Hanqiu Li Cai">
+  <meta property="og:description" content="Selected projects by Hanqiu Li Cai: Iris-3B pixel-space diffusion model at Speridlabs, OpenCubeDiff 360° Stable Diffusion panoramas, and OpenMaskXR 3D segmentation.">
+  <meta property="og:url" content="https://hanqiu.li/projects">
+  <meta property="og:image" content="https://hanqiu.li/apple-touch-icon.png">
+  <meta name="twitter:card" content="summary">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#1c1d20">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": "https://hanqiu.li/projects#webpage",
+        "url": "https://hanqiu.li/projects",
+        "name": "Iris-3B, Diffusion Models and 3D Vision | Hanqiu Li Cai",
+        "description": "Selected projects by Hanqiu Li Cai: Iris-3B pixel-space diffusion model at Speridlabs, OpenCubeDiff 360° Stable Diffusion panoramas, and OpenMaskXR 3D segmentation.",
+        "isPartOf": {
+          "@id": "https://hanqiu.li/#website"
+        },
+        "about": {
+          "@id": "https://hanqiu.li/#person"
+        },
+        "mainEntity": {
+          "@id": "https://hanqiu.li/projects#list"
+        }
+      },
+      {
+        "@type": "ItemList",
+        "@id": "https://hanqiu.li/projects#list",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "item": {
+              "@type": [
+                "ScholarlyArticle",
+                "SoftwareSourceCode"
+              ],
+              "name": "Iris-3B",
+              "description": "A 3B-parameter text-to-image model that generates directly in pixel space, with no VAE.",
+              "url": "https://speridlabs.com/research/iris",
+              "codeRepository": "https://github.com/speridlabs/iris-3b",
+              "sameAs": [
+                "https://arxiv.org/abs/2610.09450",
+                "https://github.com/speridlabs/iris-3b",
+                "https://huggingface.co/speridlabs/iris-3b"
+              ],
+              "author": {
+                "@id": "https://hanqiu.li/#person"
+              }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "item": {
+              "@type": "SoftwareSourceCode",
+              "name": "OpenCubeDiff",
+              "description": "Open-source implementation of CubeDiff for 360° panorama generation using Stable Diffusion as a backbone.",
+              "codeRepository": "https://github.com/Juan5713/OpenCubeDiff",
+              "sameAs": [
+                "https://huggingface.co/collections/hlicai/opencubediff"
+              ],
+              "author": {
+                "@id": "https://hanqiu.li/#person"
+              }
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "item": {
+              "@type": "SoftwareSourceCode",
+              "name": "OpenMaskXR",
+              "description": "XR visualization app for OpenMask3D, a class-agnostic 3D segmentation pipeline.",
+              "codeRepository": "https://github.com/AlexLike/OpenMaskXR",
+              "author": {
+                "@id": "https://hanqiu.li/#person"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <script>
     (function () {
       var root = document.documentElement;
       var p = location.pathname;
       var projects = location.hash === '#projects' || /^\/projects(?:\/|\.html)?$/i.test(p) || /\/projects\.html$/i.test(p);
       root.dataset.view = projects ? 'projects' : 'home';
-      if (projects) document.title = 'Projects - Hanqiu Li Cai';
+      if (projects) document.title = 'Iris-3B, Diffusion Models and 3D Vision | Hanqiu Li Cai';
       if (location.protocol !== 'file:') {
         var target = projects ? '/projects' : '/';
-        if (p !== target || location.href.indexOf('#') >= 0) {
-          try { history.replaceState(history.state, '', target + location.search); } catch (e) { /* sandbox */ }
-        }
+        try { history.replaceState(history.state, '', target + location.search); } catch (e) { /* sandbox */ }
       }
       var saved;
       try { saved = localStorage.getItem('theme'); } catch (e) { /* private mode */ }
@@ -40,13 +126,13 @@
   <script defer src="art/city.js"></script>
   <script defer src="art/me.js"></script>
   <script defer src="art/ink.js"></script>
-  <script defer src="js/dots.js?v=5"></script>
+  <script defer src="js/dots.js?v=6"></script>
 </head>
 <body>
 <canvas id="cosmos" aria-hidden="true"></canvas>
 <canvas class="sky" aria-hidden="true"></canvas>
 <main>
-<section class="view view-home" data-title="Hanqiu Li Cai">
+<section class="view view-home" data-title="Hanqiu Li Cai | ETH Zürich and Stanford ASL">
   <div class="content">
     <button class="portrait" type="button" aria-label="Turn Hanqiu’s portrait into a constellation">
       <img class="art art-me" data-art="me" data-view="home" alt="Portrait of Hanqiu Li Cai">
@@ -55,12 +141,13 @@
     <div class="bio">
       <p>
         I'm a final-year MSc student in Robotics, Systems and Control at ETH Zürich,
-        currently a Visiting Student Researcher at the <a href="https://stanfordasl.github.io/">Autonomous Systems Lab</a> at Stanford.
-        Previously, I was a research intern at <a href="https://speridlabs.com/">Speridlabs</a>, and before that a 3D Vision &amp; ML Engineer
+        currently a Visiting Student Researcher at the <a href="https://stanfordasl.github.io/">Autonomous Systems Lab (ASL)</a> at Stanford.
+        During my research internship at <a href="https://speridlabs.com/">Speridlabs</a>, I led <a href="/projects" data-nav="projects">Iris-3B</a>,
+        a 3B-parameter pixel-space text-to-image diffusion model. Before that, I was a 3D Vision &amp; ML Engineer
         at <a href="https://fdcl.nl">Fiducial</a>, developing software for drone autonomy.
       </p>
       <p>
-        I am mainly interested in scalable methods for multimodal generation and understanding.
+        I am mainly interested in diffusion models and scalable methods for multimodal generation and understanding.
         I have also worked on RL policies for low-level robotic control, and edge inference optimization for perception models.
       </p>
     </div>
@@ -87,7 +174,7 @@
   </div>
 </section>
 
-<section class="view view-projects" data-title="Projects - Hanqiu Li Cai">
+<section class="view view-projects" data-title="Iris-3B, Diffusion Models and 3D Vision | Hanqiu Li Cai">
   <div class="content">
     <h1>Projects</h1>
 
